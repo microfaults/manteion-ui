@@ -55,9 +55,7 @@ function TopBar() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Badge variant="status-degraded" dot>
-            Simulated data
-          </Badge>
+          <Badge variant="outline">Simulated data</Badge>
           <ExternalLink href={GITHUB}>GitHub</ExternalLink>
           <Button asChild variant="primary" size="sm">
             <Link to="/dashboard">Open the console</Link>

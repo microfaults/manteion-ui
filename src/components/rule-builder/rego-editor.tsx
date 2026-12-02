@@ -31,7 +31,7 @@ export function RegoEditor({ value, onChange, diagnostics, readOnly, className }
         placeholder={`package faults.match\n\ndefault allow := false\n\nallow if {\n  input.service == "cartservice"\n}`}
       />
       {diagnostics && diagnostics.length > 0 ? (
-        <ul className="space-y-0.5 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">
+        <ul className="space-y-0.5 rounded-md border border-destructive/30 bg-destructive-muted p-2 text-xs text-destructive">
           {diagnostics.map((d) => (
             <li key={d} className="font-mono">
               · {d}

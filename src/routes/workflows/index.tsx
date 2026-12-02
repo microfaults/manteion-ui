@@ -138,7 +138,7 @@ function WorkflowCard({ workflow }: { workflow: WorkflowSummary }) {
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="truncate font-mono text-sm font-semibold">{workflow.name}</div>
-              <div className="mt-0.5 text-[11px] text-muted-foreground">
+              <div className="mt-0.5 text-[11px] leading-normal text-muted-foreground">
                 {workflow.version} · {requestCount} request {requestCount === 1 ? "node" : "nodes"}
               </div>
             </div>
@@ -147,12 +147,12 @@ function WorkflowCard({ workflow }: { workflow: WorkflowSummary }) {
 
           <div className="flex flex-wrap gap-1">
             {visibleTargets.map((t) => (
-              <Badge key={t} variant="secondary" className="font-mono text-[10px]">
+              <Badge key={t} variant="secondary" className="font-mono text-[10px] leading-normal">
                 {t}
               </Badge>
             ))}
             {extra > 0 ? (
-              <Badge variant="secondary" className="font-mono text-[10px]">
+              <Badge variant="secondary" className="font-mono text-[10px] leading-normal">
                 +{extra}
               </Badge>
             ) : null}
@@ -530,7 +530,7 @@ function NewWorkflowDialog({
                               <span className="w-5 shrink-0 text-center font-mono text-[10px] text-muted-foreground tabular-nums">
                                 {i + 1}
                               </span>
-                              <span className="inline-flex h-4 shrink-0 items-center gap-0.5 rounded bg-chart-5/15 px-1 font-mono text-[10px] font-semibold text-chart-5">
+                              <span className="inline-flex h-4 shrink-0 items-center gap-0.5 rounded px-1 font-mono text-[10px] font-semibold text-chart-5">
                                 <GitFork className="size-2.5" />
                                 PARALLEL · {step.children.length}
                               </span>
@@ -758,7 +758,7 @@ function LeafRowBody({
   }
   return (
     <>
-      <span className="inline-flex h-4 shrink-0 items-center gap-0.5 rounded bg-chart-4/15 px-1 font-mono text-[10px] font-semibold text-chart-4">
+      <span className="inline-flex h-4 shrink-0 items-center gap-0.5 rounded px-1 font-mono text-[10px] font-semibold text-chart-4">
         <Timer className="size-2.5" />
         DELAY
       </span>
@@ -800,9 +800,7 @@ function OptionalControls({
         onClick={onToggle}
         className={cn(
           "inline-flex items-center gap-0.5 rounded px-1 py-px font-mono text-[10px]",
-          active
-            ? "bg-chart-5/15 text-chart-5"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          active ? "text-chart-5" : "text-muted-foreground hover:bg-muted hover:text-foreground",
         )}
         title={active ? "Disable optional" : "Make optional (probability gated)"}
         aria-pressed={active}
@@ -829,11 +827,11 @@ function OptionalControls({
 
 function MethodChip({ method }: { method: string }) {
   const palette: Record<string, string> = {
-    GET: "bg-chart-3/15 text-chart-3",
-    POST: "bg-chart-1/15 text-chart-1",
-    PUT: "bg-chart-4/15 text-chart-4",
-    PATCH: "bg-chart-4/15 text-chart-4",
-    DELETE: "bg-chart-2/15 text-chart-2",
+    GET: "text-chart-3",
+    POST: "text-chart-1",
+    PUT: "text-chart-4",
+    PATCH: "text-chart-4",
+    DELETE: "text-chart-2",
   };
   return (
     <span

@@ -1,6 +1,7 @@
 import { type VariantProps, cva } from "class-variance-authority";
 import type * as React from "react";
 
+import { StatusGlyph, type StatusTone } from "@/components/status-glyph";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
@@ -8,15 +9,15 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive:
-          "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
+        default: "border-transparent bg-primary text-primary-foreground shadow",
+        secondary: "border-transparent bg-secondary text-secondary-foreground",
+        destructive: "border-transparent bg-destructive text-destructive-foreground shadow",
         outline: "text-foreground",
-        "status-healthy": "border-status-healthy/30 bg-status-healthy/15 text-status-healthy",
-        "status-degraded": "border-status-degraded/30 bg-status-degraded/15 text-status-degraded",
-        "status-down": "border-status-down/30 bg-status-down/15 text-status-down",
+        // Status variants: the *-muted tint, the status colour for the word and
+        // the status glyph (rendered below), never colour alone.
+        "status-healthy": "border-transparent bg-status-healthy-muted text-status-healthy",
+        "status-degraded": "border-transparent bg-status-degraded-muted text-status-degraded",
+        "status-down": "border-transparent bg-status-down-muted text-status-down",
       },
     },
     defaultVariants: {
@@ -25,33 +26,31 @@ const badgeVariants = cva(
   },
 );
 
-/** Per-variant fill for the optional leading dot; non-status variants inherit currentColor. */
-const dotVariants: Partial<
-  Record<NonNullable<VariantProps<typeof badgeVariants>["variant"]>, string>
+/** Status variants always lead with their glyph. */
+const statusTones: Partial<
+  Record<NonNullable<VariantProps<typeof badgeVariants>["variant"]>, StatusTone>
 > = {
-  "status-healthy": "bg-status-healthy",
-  "status-degraded": "bg-status-degraded",
-  "status-down": "bg-status-down",
+  "status-healthy": "healthy",
+  "status-degraded": "degraded",
+  "status-down": "down",
 };
 
 export interface BadgeProps
   extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {
-  /** Render a leading filled dot (auto-colored for status variants). */
+  /** Render a leading dot in the text colour. Status variants ignore it: they
+   *  always show their status glyph instead. */
   dot?: boolean;
 }
 
 function Badge({ className, variant, dot, children, ...props }: BadgeProps) {
+  const tone = variant ? statusTones[variant] : undefined;
   return (
     <span className={cn(badgeVariants({ variant }), className)} {...props}>
-      {dot ? (
-        <span
-          aria-hidden
-          className={cn(
-            "inline-block size-1.5 shrink-0 rounded-full",
-            (variant && dotVariants[variant]) ?? "bg-current",
-          )}
-        />
+      {tone ? (
+        <StatusGlyph tone={tone} />
+      ) : dot ? (
+        <span aria-hidden className="inline-block size-1.5 shrink-0 rounded-full bg-current" />
       ) : null}
       {children}
     </span>

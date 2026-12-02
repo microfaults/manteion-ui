@@ -100,7 +100,8 @@ export function PhaseHoverCard({
   );
 }
 
-const SECTION_LABEL = "text-[10px] font-semibold uppercase tracking-wider text-muted-foreground";
+const SECTION_LABEL =
+  "text-[10px] leading-normal font-semibold uppercase tracking-wider text-muted-foreground";
 
 /** Presentational body of the hover card — pure render of a PhaseSummary
  *  plus optional derived metrics (the backend keeps results off the phase). */

@@ -242,7 +242,7 @@ function LeafRow({ leaf, onChange, onDelete }: LeafRowProps) {
 
   return (
     <div className={rowChrome()}>
-      <GripVertical className="size-3 shrink-0 text-muted-foreground/40" aria-hidden />
+      <GripVertical className="size-3 shrink-0 text-muted-foreground" aria-hidden />
 
       {/* Field picker — combobox-like with known values, but free-form allowed. */}
       <div className="w-44">

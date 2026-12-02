@@ -89,12 +89,12 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
       <div className="flex items-start justify-between gap-4 border-b px-5 py-4">
         <div className="min-w-0">
           <div className="truncate text-base font-semibold">{service}</div>
-          <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+          <div className="mt-0.5 truncate font-mono text-[11px] leading-normal text-muted-foreground">
             {instanceId}
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <StatusBadge status={status} />
-            {isInCacheBoxMode && <CacheBoxBadge />}
+            <StatusBadge status={status} className="leading-normal" />
+            {isInCacheBoxMode && <CacheBoxBadge className="leading-normal" />}
           </div>
         </div>
         <Button variant="ghost" size="icon" className="size-7" onClick={onClose}>
@@ -170,7 +170,7 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
                 >
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium">{r.name}</div>
-                    <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                    <div className="mt-0.5 font-mono text-[11px] leading-normal text-muted-foreground">
                       p{r.priority} · {r.service}
                     </div>
                   </div>
@@ -179,7 +179,7 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
                     <button
                       type="button"
                       className={cn(
-                        "h-[22px] cursor-pointer rounded border border-status-down/30 bg-status-down/15 px-2 text-[11px] font-medium text-status-down transition-colors hover:bg-status-down/25",
+                        "h-[22px] cursor-pointer rounded border border-status-down/30 bg-status-down-muted px-2 text-[11px] leading-normal font-medium text-status-down transition-colors",
                         "disabled:cursor-not-allowed disabled:opacity-50",
                       )}
                       disabled={disableRule.isPending}
@@ -206,7 +206,7 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
                   <Link
                     to="/phases/$phaseId"
                     params={{ phaseId: id }}
-                    className="font-mono text-[11px] text-primary hover:underline"
+                    className="font-mono text-[11px] leading-normal text-primary hover:underline"
                   >
                     {id}
                   </Link>
@@ -249,7 +249,7 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
               error={killSwitch.isError ? describeApiError(killSwitch.error) : undefined}
               onConfirm={() => killSwitch.mutate()}
             />
-            <p className="mt-2 text-center text-[11px] text-muted-foreground">
+            <p className="mt-2 text-center text-[11px] leading-normal text-muted-foreground">
               Disables every rule for this service and cancels its active fault configs, on every
               instance. Cache-box freezes are phase-driven — release them by stopping the phase.
             </p>
@@ -263,7 +263,7 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-b px-5 py-4 last:border-b-0">
-      <h3 className="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      <h3 className="mb-3 text-[11px] leading-normal font-semibold uppercase tracking-wider text-muted-foreground">
         {title}
       </h3>
       {children}

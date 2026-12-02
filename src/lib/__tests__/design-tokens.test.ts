@@ -24,3 +24,41 @@ describe("design tokens in source", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+// Text never takes opacity: a dimmed text colour drops below AA. Size keys
+// with a line-height modifier (text-xs/5) are not colours.
+const SIZE_KEYS = new Set([
+  "xs",
+  "sm",
+  "base",
+  "lg",
+  "xl",
+  "2xl",
+  "3xl",
+  "4xl",
+  "5xl",
+  "6xl",
+  "7xl",
+  "8xl",
+  "9xl",
+  "display",
+  "title",
+  "heading",
+  "body",
+  "label",
+  "small",
+  "mono-value",
+  "mono-label",
+]);
+
+describe("text colour opacity", () => {
+  it("no text or placeholder colour carries an opacity modifier", () => {
+    const hits: string[] = [];
+    for (const [file, text] of Object.entries(sources)) {
+      for (const m of text.matchAll(/\b(?:text|placeholder)-([a-z0-9-]+)\/\d{1,3}\b/g)) {
+        if (!SIZE_KEYS.has(m[1] ?? "")) hits.push(`${file}: ${m[0]}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+});

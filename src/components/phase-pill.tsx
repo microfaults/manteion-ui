@@ -13,13 +13,22 @@ interface PhasePillProps {
   style?: React.CSSProperties;
 }
 
+// Families and states differ in shape, not colour alone (design system
+// README, Phases): baseline is an outline, isolation solid, combined striped,
+// pending and skipped dashed.
+const BASELINE = "bg-transparent ring-[1.5px] ring-inset ring-phase-baseline";
+const ISOLATION = "bg-phase-isolation";
+const COMBINED =
+  "bg-[repeating-linear-gradient(135deg,var(--phase-combined)_0_3px,color-mix(in_oklch,var(--phase-combined)_50%,var(--background))_3px_6px)]";
+const DASHED = "border-[1.5px] border-dashed border-phase-pending bg-transparent";
+
 const statusClasses: Record<PhaseStatus, string> = {
-  pending: "bg-phase-pending",
-  running: "bg-phase-isolation animate-pulse",
+  pending: DASHED,
+  running: ISOLATION,
   paused: "bg-status-degraded",
-  completed: "bg-phase-baseline",
+  completed: BASELINE,
   failed: "bg-phase-failed",
-  skipped: "bg-phase-pending/50",
+  skipped: DASHED,
   // Recording finished, frozen services still flushing — halted-looking but live.
   draining: "bg-status-degraded animate-pulse",
 };
@@ -27,9 +36,9 @@ const statusClasses: Record<PhaseStatus, string> = {
 /** Phase names are free-form; the baseline/isolation/combined typology is a
  *  naming convention (e.g. "isolation-productcatalog"), so match by prefix. */
 function familyClass(name: string): string | undefined {
-  if (name.startsWith("baseline")) return "bg-phase-baseline";
-  if (name.startsWith("isolation")) return "bg-phase-isolation";
-  if (name.startsWith("combined")) return "bg-phase-combined";
+  if (name.startsWith("baseline")) return BASELINE;
+  if (name.startsWith("isolation")) return ISOLATION;
+  if (name.startsWith("combined")) return COMBINED;
   return undefined;
 }
 
@@ -44,11 +53,11 @@ export function PhasePill({
   // `width` wins over the legacy `widthPx` alias; fall back to the 32px default.
   const resolvedWidth = width ?? widthPx ?? 32;
 
-  // Family color only while the phase ran or is running — pending/failed/
-  // paused/skipped override with status color.
+  // Family treatment only while the phase ran or is running — pending/failed/
+  // paused/skipped override with their status treatment. Running pulses.
   const colorClass =
     status === "running" || status === "completed"
-      ? (familyClass(name) ?? statusClasses[status])
+      ? cn(familyClass(name) ?? statusClasses[status], status === "running" && "animate-pulse")
       : statusClasses[status];
 
   return (

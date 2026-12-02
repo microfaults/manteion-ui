@@ -37,7 +37,7 @@ export function GrafanaPanel({
     <div className="rounded-lg border bg-card text-card-foreground" style={style}>
       <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
         <div className="min-w-0">
-          <div className="truncate font-medium leading-tight">{title}</div>
+          <div className="truncate text-heading font-medium leading-tight">{title}</div>
           {window ? (
             <p className="mt-0.5 font-mono text-xs text-muted-foreground">{window}</p>
           ) : null}
@@ -49,7 +49,7 @@ export function GrafanaPanel({
         {unavailable ? (
           <div
             className={cn(
-              "flex flex-col items-center justify-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-4 text-center text-destructive",
+              "flex flex-col items-center justify-center gap-2 rounded-md border border-destructive/30 bg-destructive-muted px-4 text-center text-destructive",
             )}
             style={{ minHeight: height }}
           >

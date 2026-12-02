@@ -123,7 +123,7 @@ function FaultsPage() {
             ) : (
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-border text-xs text-muted-foreground">
+                  <tr className="border-b border-border font-mono text-mono-label uppercase text-muted-foreground">
                     <th className="px-5 py-2 text-left font-medium">NAME</th>
                     <th className="px-3 py-2 text-left font-medium">TYPE</th>
                     <th className="px-3 py-2 text-left font-medium">PARAMS</th>
@@ -148,7 +148,7 @@ function FaultsPage() {
                         }}
                         className={cn(
                           "cursor-pointer border-b border-border transition-colors last:border-0",
-                          isSelected ? "bg-muted" : "hover:bg-muted/50",
+                          isSelected ? "bg-primary-muted" : "hover:bg-accent",
                         )}
                       >
                         <td className="px-5 py-2.5">

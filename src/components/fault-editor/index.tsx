@@ -366,7 +366,7 @@ export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
       <div className="flex items-center justify-between border-t border-border px-5 py-4">
         <Button
           variant="ghost"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="text-destructive hover:bg-destructive-muted hover:text-destructive"
           disabled={isNew || del.isPending}
           onClick={() => {
             del.reset();

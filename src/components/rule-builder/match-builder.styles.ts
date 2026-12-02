@@ -11,5 +11,5 @@ export const rowChrome = cva("flex items-center gap-2 px-3 py-2");
 
 /** The three-segment AND/OR/NOT pill at the start of a group header. */
 export const combinatorPill = cva(
-  "inline-flex overflow-hidden rounded-md border border-border bg-background text-[11px] font-medium uppercase",
+  "inline-flex overflow-hidden rounded-md border border-input bg-background text-[11px] font-medium uppercase",
 );

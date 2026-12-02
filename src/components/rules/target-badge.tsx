@@ -11,9 +11,9 @@ export {
 
 const styles: Record<RuleTarget, string> = {
   inline: "bg-secondary text-secondary-foreground",
-  network: "bg-status-degraded/15 text-status-degraded",
-  resource: "bg-phase-combined/15 text-phase-combined",
-  cachebox: "bg-primary/15 text-primary",
+  network: "bg-status-degraded-muted text-status-degraded",
+  resource: "text-phase-combined",
+  cachebox: "bg-primary-muted text-primary",
 };
 
 interface TargetBadgeProps {

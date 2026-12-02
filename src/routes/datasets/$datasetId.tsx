@@ -195,7 +195,7 @@ function PoolSection({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="font-mono text-sm font-semibold">{name}</div>
-            <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+            <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] leading-normal text-muted-foreground">
               <span className="font-mono tabular-nums">{rowCount.toLocaleString()}</span>
               <span>rows ·</span>
               <span className="font-mono">{formatBytes(sizeBytes)}</span>
@@ -203,7 +203,11 @@ function PoolSection({
                 <>
                   <span>·</span>
                   {fields.map((f) => (
-                    <Badge key={f} variant="outline" className="font-mono text-[10px]">
+                    <Badge
+                      key={f}
+                      variant="outline"
+                      className="font-mono text-[10px] leading-normal"
+                    >
                       {f}
                     </Badge>
                   ))}
@@ -230,9 +234,7 @@ function PoolSection({
                   <TableHeader>
                     <TableRow>
                       {columns.map((c) => (
-                        <TableHead key={c} className="font-mono text-[11px]">
-                          {c}
-                        </TableHead>
+                        <TableHead key={c}>{c}</TableHead>
                       ))}
                     </TableRow>
                   </TableHeader>

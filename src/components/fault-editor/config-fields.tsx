@@ -221,7 +221,7 @@ export function Field({
         {label}
       </Label>
       {children}
-      {hint ? <p className="text-[11px] text-muted-foreground">{hint}</p> : null}
+      {hint ? <p className="text-[11px] leading-normal text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }
