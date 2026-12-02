@@ -140,7 +140,7 @@ function WorkflowDetailPage() {
                 <div className="mb-3 flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-semibold">DSL tree</h2>
-                    <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <p className="mt-0.5 font-mono text-[10px] leading-normal uppercase tracking-wide text-muted-foreground">
                       sequence · parallel · delay · optional · request
                     </p>
                   </div>
@@ -167,7 +167,7 @@ function WorkflowDetailPage() {
                 </TabsContent>
 
                 <TabsContent value="json" className="mt-0">
-                  <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px]">
+                  <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px] leading-normal">
                     {JSON.stringify(data, null, 2)}
                   </pre>
                 </TabsContent>
@@ -189,7 +189,7 @@ function WorkflowHeader({ workflow }: { workflow: Workflow }) {
         <h1 className="font-mono text-2xl font-semibold tracking-tight">{workflow.name}</h1>
         <p className="mt-1 text-xs text-muted-foreground">
           {workflow.version} · targets{" "}
-          <span className="font-mono text-foreground/80">{workflow.targets.join(", ")}</span> ·{" "}
+          <span className="font-mono text-mono">{workflow.targets.join(", ")}</span> ·{" "}
           {countAllNodes(workflow.root, "request")} request nodes
         </p>
         {workflow.description ? (
@@ -325,7 +325,7 @@ const WAIT_POLICIES: WaitPolicy[] = ["all", "any", "n_of_m"];
 function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="space-y-1">
-      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="text-[10px] leading-normal font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
       <div className={cn("rounded-md border bg-muted/30 px-2 py-1.5 text-xs", mono && "font-mono")}>
@@ -338,7 +338,7 @@ function Field({ label, value, mono }: { label: string; value: string; mono?: bo
 function FieldRaw({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="text-[10px] leading-normal font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
       {children}

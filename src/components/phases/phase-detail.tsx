@@ -57,7 +57,8 @@ const badgeVariant: Record<
   failed: "status-down",
   skipped: "outline",
 };
-const SECTION = "text-[10px] font-semibold uppercase tracking-wider text-muted-foreground";
+const SECTION =
+  "text-[10px] leading-normal font-semibold uppercase tracking-wider text-muted-foreground";
 const shortId = (id: string) => (id.length > 10 ? `${id.slice(0, 10)}…` : id);
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour12: false });
 

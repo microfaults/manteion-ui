@@ -110,7 +110,7 @@ function DatasetCard({ dataset }: { dataset: DatasetListItem }) {
                 <span className="truncate font-mono text-sm font-semibold">{dataset.name}</span>
               </div>
               <div className="mt-1">
-                <Badge variant="secondary" className="font-mono text-[10px]">
+                <Badge variant="secondary" className="font-mono text-[10px] leading-normal">
                   {dataset.source}
                 </Badge>
               </div>

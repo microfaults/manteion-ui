@@ -125,7 +125,7 @@ export function ExperimentActions({ experiment, rules, onDeleted }: ExperimentAc
         }
       >
         {disabledAttached.length > 0 ? (
-          <div className="rounded-md border border-status-degraded/30 bg-status-degraded/10 p-3 text-xs">
+          <div className="rounded-md border border-status-degraded/30 bg-status-degraded-muted p-3 text-xs">
             <p className="font-medium text-status-degraded">
               {disabledAttached.length} attached rule{disabledAttached.length > 1 ? "s are" : " is"}{" "}
               disabled and will be skipped:

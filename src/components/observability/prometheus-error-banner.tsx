@@ -21,7 +21,7 @@ export function PrometheusErrorBanner({
     <div
       role="alert"
       style={style}
-      className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+      className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive-muted p-3 text-sm text-destructive"
     >
       <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
       <div className="min-w-0 space-y-1">

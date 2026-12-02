@@ -15,7 +15,7 @@ const statusClasses: Record<StatusKind, string> = {
   healthy: "bg-status-healthy",
   degraded: "bg-status-degraded",
   down: "bg-status-down",
-  unknown: "bg-muted-foreground/40",
+  unknown: "bg-status-unknown",
   /** Completed / success path — matches Figma blue dot on experiment rows */
   complete: "bg-primary",
   /** Live / in-flight — Figma blue, pair with `pulse` for the breathing signal */

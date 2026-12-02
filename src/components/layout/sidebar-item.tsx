@@ -48,7 +48,7 @@ export function SidebarItem({
         "relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background min-h-11 sm:min-h-0",
         active
           ? "bg-sidebar-accent text-sidebar-foreground"
-          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+          : "text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground",
       )}
     >
       {active && (

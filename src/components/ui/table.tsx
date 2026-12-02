@@ -62,10 +62,10 @@ const TableRow = React.forwardRef<HTMLTableRowElement, TableRowProps>(
       role={clickable ? (role ?? "button") : role}
       tabIndex={clickable ? (tabIndex ?? 0) : tabIndex}
       className={cn(
-        "border-b transition-colors data-[state=selected]:bg-muted",
+        "border-b transition-colors data-[state=selected]:bg-primary-muted",
         clickable
-          ? "cursor-pointer hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          : "hover:bg-muted/50",
+          ? "cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          : "hover:bg-accent",
         className,
       )}
       {...props}
@@ -83,7 +83,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
     <th
       ref={ref}
       className={cn(
-        "sticky top-0 z-10 h-10 bg-card px-2 align-middle text-xs uppercase tracking-wide text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+        "sticky top-0 z-10 h-10 bg-card px-2 align-middle font-mono text-mono-label uppercase text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
         alignClass[align],
         className,
       )}

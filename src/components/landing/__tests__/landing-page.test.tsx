@@ -96,6 +96,11 @@ describe("LandingPage", () => {
       screen.getAllByText(includesText("the slow tail that browse p95 reads")).length,
     ).toBeGreaterThan(0);
     expect(document.title).toBe("Manteion");
+    // The header's disclosure is an outline badge: nothing is wrong, so no
+    // degraded colour and no warning glyph.
+    const simulated = screen.getByText("Simulated data", { selector: "header span" });
+    expect(simulated.className).not.toContain("status-degraded");
+    expect(simulated.querySelector("svg")).toBeNull();
   });
 
   it("draws the Online Boutique diagram with only the services in the example", async () => {

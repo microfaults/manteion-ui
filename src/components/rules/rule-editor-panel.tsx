@@ -360,7 +360,7 @@ function RuleEditorForm({
 
         <div className="space-y-1.5">
           <Label className="text-xs font-medium">Match criteria</Label>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] leading-normal text-muted-foreground">
             Build a rule condition or paste OPA rego directly.
           </p>
           <RuleBuilder
@@ -412,7 +412,7 @@ function RuleEditorForm({
 
       <div className={panelFooter()}>
         {issues.length > 0 && (
-          <ul className="space-y-0.5 text-[11px] text-muted-foreground">
+          <ul className="space-y-0.5 text-[11px] leading-normal text-muted-foreground">
             {issues.map((i) => (
               <li key={`${i.field}:${i.message}`}>{i.message}</li>
             ))}
@@ -427,7 +427,7 @@ function RuleEditorForm({
           <Button
             variant="ghost"
             size="sm"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            className="text-destructive hover:bg-destructive-muted hover:text-destructive"
             disabled={isNew || del.isPending}
             onClick={() => {
               del.reset();
@@ -478,7 +478,7 @@ function Field({
     <div className="space-y-1.5">
       <Label className="text-xs font-medium">{label}</Label>
       {children}
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+      {hint && <p className="text-[11px] leading-normal text-muted-foreground">{hint}</p>}
     </div>
   );
 }

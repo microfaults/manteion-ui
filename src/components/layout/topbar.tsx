@@ -36,7 +36,7 @@ export function Topbar({ breadcrumbs, action, className }: TopbarProps) {
           const isLast = i === breadcrumbs.length - 1;
           return (
             <span key={label} className="flex items-center gap-1">
-              {i > 0 && <span className="text-muted-foreground/50">/</span>}
+              {i > 0 && <span className="text-muted-foreground">/</span>}
               {!isLast && to ? (
                 <Link to={to} className="transition-colors hover:text-foreground">
                   {label}
