@@ -191,8 +191,10 @@ eq / in / matches / starts_with / numeric / NOT / dotted-key fields.
 
 ## Figma ⇄ code parity
 
-- Tokens: `src/globals.css` mirrors the `faults-lab/tokens` variable
-  collection in Figma. Same names, same values.
+- Tokens: `src/globals.css` holds the Manteion design system's tokens and
+  base layer (snapshot version 1795721388-3d5f), dark by default, with light
+  values under `[data-theme="light"]`, which nothing sets yet;
+  `tailwind.config.ts` maps each token to a Tailwind key.
 - Components: shadcn primitives under `src/components/ui/` correspond to the
   `Components` page in Figma (Button/\*, Badge/\*, Card, Input, Sidebar item,
   StatCard, GrafanaPanel). Two project-specific additions — `PhaseHoverCard`
