@@ -1,5 +1,63 @@
 import { type ClassValue, clsx } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+// tailwind-merge only knows Tailwind's default keys: without this it reads a
+// new size key such as text-mono-label as a text colour and drops it next to
+// text-muted-foreground. Keep these lists in sync with the non-colour keys in
+// tailwind.config.ts.
+const twMerge = extendTailwindMerge({
+  extend: {
+    theme: {
+      spacing: [
+        "control-sm",
+        "control-md",
+        "control-lg",
+        "target",
+        "target-touch",
+        "row",
+        "row-compact",
+        "sidebar",
+        "rail",
+        "topbar",
+        "panel",
+      ],
+    },
+    classGroups: {
+      "font-size": [
+        {
+          text: [
+            "display",
+            "title",
+            "heading",
+            "body",
+            "label",
+            "small",
+            "mono-value",
+            "mono-label",
+          ],
+        },
+      ],
+      shadow: [{ shadow: ["popover", "edge"] }],
+      z: [
+        {
+          z: [
+            "base",
+            "sticky",
+            "header",
+            "drawer",
+            "overlay",
+            "dialog",
+            "popover",
+            "toast",
+            "tooltip",
+          ],
+        },
+      ],
+      duration: [{ duration: ["fast", "base", "slow"] }],
+      ease: [{ ease: ["standard"] }],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
