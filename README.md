@@ -87,7 +87,7 @@ If manteion-go is unreachable, the dashboard shows
 |---|---|
 | Build | Vite 5 + `@vitejs/plugin-react-swc` |
 | Framework | React 19 + TypeScript (strict) |
-| Styling | Tailwind CSS + CSS variables (tokens from `docs/design/ui-design.md §5`) |
+| Styling | Tailwind CSS + CSS variables (the Manteion design system tokens in `src/globals.css`) |
 | Components | shadcn/ui (copy-in under `src/components/ui/`) |
 | Routing | TanStack Router (file-based, type-safe) |
 | Server state | TanStack Query |

@@ -3,12 +3,19 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 const STATUSES = ["healthy", "degraded", "down"] as const;
+const ICONS = {
+  healthy: "lucide-circle-check",
+  degraded: "lucide-triangle-alert",
+  down: "lucide-circle-x",
+} as const;
 
 describe("Badge", () => {
   it.each(STATUSES)("status-%s shows its glyph, its word and the muted tint", (s) => {
     render(<Badge variant={`status-${s}`}>{s}</Badge>);
     const badge = screen.getByText(s);
-    expect(badge.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    const glyphs = badge.querySelectorAll('svg[aria-hidden="true"]');
+    expect(glyphs).toHaveLength(1);
+    expect(glyphs[0]?.getAttribute("class")).toContain(ICONS[s]);
     expect(badge.className).toContain(`bg-status-${s}-muted`);
     expect(badge.className).toContain(`text-status-${s}`);
     expect(badge.className).toContain("border-transparent");
