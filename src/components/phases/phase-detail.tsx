@@ -9,7 +9,7 @@ import { StatCard } from "@/components/stat-card";
 import { StatusPill } from "@/components/status-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -213,9 +213,10 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
               >
                 Stop
               </Button>
-              <NativeSelect
+              <Select
                 aria-label="Stop status"
-                className="h-8 w-28 text-xs"
+                size="sm"
+                className="w-28"
                 value={stopStatus}
                 onChange={(e) => setStopStatus(e.target.value as PhaseFinalStatus)}
                 options={["completed", "failed", "skipped"]}

@@ -1,5 +1,6 @@
 import { RuleEditorPanel } from "@/components/rules/rule-editor-panel";
 import { ApiError } from "@/lib/api/client";
+import { optionValues, pickOption } from "@/test-utils/select";
 import type { FaultSpec, Rule } from "@/types/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -95,7 +96,7 @@ describe("RuleEditorPanel — new rule", () => {
   it("switches sub-fields when the action type changes to cachebox", async () => {
     const user = userEvent.setup();
     renderPanel({ isNew: true, ruleId: null });
-    await user.selectOptions(screen.getByLabelText("Action type"), "cachebox");
+    await pickOption(user, screen.getByLabelText("Action type"), "cachebox");
     expect(screen.getByLabelText("Cachebox mode")).toBeTruthy();
     expect(screen.getByLabelText("Key strategy")).toBeTruthy();
     expect(screen.queryByLabelText("Fault spec")).toBeNull();
@@ -128,8 +129,12 @@ describe("RuleEditorPanel — new rule", () => {
     const { onSaved } = renderPanel({ isNew: true, ruleId: null });
 
     await user.type(screen.getByPlaceholderText("my-rule"), "test-rule");
-    await user.selectOptions(screen.getByLabelText("Service"), "productcatalogservice");
-    await user.selectOptions(await screen.findByLabelText("Fault spec"), "spec-x");
+    await pickOption(user, screen.getByLabelText("Service"), "productcatalogservice");
+    await pickOption(
+      user,
+      await screen.findByLabelText("Fault spec"),
+      "inline:latency · latency-250ms",
+    );
     await waitFor(() => expect(saveButton().disabled).toBe(false));
     await user.click(saveButton());
 
@@ -148,8 +153,12 @@ describe("RuleEditorPanel — new rule", () => {
     vi.mocked(rulesApi.createRule).mockRejectedValue(new Error("validation failed"));
     renderPanel({ isNew: true, ruleId: null });
     await user.type(screen.getByPlaceholderText("my-rule"), "test-rule");
-    await user.selectOptions(screen.getByLabelText("Service"), "productcatalogservice");
-    await user.selectOptions(await screen.findByLabelText("Fault spec"), "spec-x");
+    await pickOption(user, screen.getByLabelText("Service"), "productcatalogservice");
+    await pickOption(
+      user,
+      await screen.findByLabelText("Fault spec"),
+      "inline:latency · latency-250ms",
+    );
     await user.click(saveButton());
     expect(await screen.findByText("validation failed")).toBeTruthy();
   });
@@ -158,8 +167,12 @@ describe("RuleEditorPanel — new rule", () => {
     const user = userEvent.setup();
     renderPanel({ isNew: true, ruleId: null });
     await user.type(screen.getByPlaceholderText("my-rule"), "test-rule");
-    await user.selectOptions(screen.getByLabelText("Service"), "productcatalogservice");
-    await user.selectOptions(await screen.findByLabelText("Fault spec"), "spec-x");
+    await pickOption(user, screen.getByLabelText("Service"), "productcatalogservice");
+    await pickOption(
+      user,
+      await screen.findByLabelText("Fault spec"),
+      "inline:latency · latency-250ms",
+    );
 
     const priority = screen.getByRole("spinbutton") as HTMLInputElement;
     await user.clear(priority);
@@ -180,7 +193,7 @@ describe("RuleEditorPanel — rules require faults", () => {
     renderPanel({ isNew: true, ruleId: null });
 
     await user.type(screen.getByPlaceholderText("my-rule"), "test-rule");
-    await user.selectOptions(screen.getByLabelText("Service"), "productcatalogservice");
+    await pickOption(user, screen.getByLabelText("Service"), "productcatalogservice");
 
     const notes = await screen.findAllByText(/create one on the faults page first/i);
     expect(notes.length).toBeGreaterThan(0);
@@ -204,7 +217,7 @@ describe("RuleEditorPanel — rules require faults", () => {
     renderPanel({ isNew: true, ruleId: null });
 
     await user.type(screen.getByPlaceholderText("my-rule"), "test-rule");
-    await user.selectOptions(screen.getByLabelText("Service"), "productcatalogservice");
+    await pickOption(user, screen.getByLabelText("Service"), "productcatalogservice");
     await user.type(await screen.findByPlaceholderText("spec-…"), "spec-manual");
     await waitFor(() => expect(saveButton().disabled).toBe(false));
     await user.click(saveButton());
@@ -223,8 +236,8 @@ describe("RuleEditorPanel — rules require faults", () => {
     renderPanel({ isNew: true, ruleId: null });
 
     await user.type(screen.getByPlaceholderText("my-rule"), "freeze-cart");
-    await user.selectOptions(screen.getByLabelText("Service"), "cartservice");
-    await user.selectOptions(screen.getByLabelText("Action type"), "cachebox");
+    await pickOption(user, screen.getByLabelText("Service"), "cartservice");
+    await pickOption(user, screen.getByLabelText("Action type"), "cachebox");
     await waitFor(() => expect(saveButton().disabled).toBe(false));
     await user.click(saveButton());
 
@@ -259,8 +272,9 @@ describe("RuleEditorPanel — existing rule", () => {
   it("populates the fault spec select after load", async () => {
     renderPanel({ isNew: false, ruleId: "rule-001" });
     await screen.findByDisplayValue("hang-productcatalogservice");
-    const select = (await screen.findByLabelText("Fault spec")) as HTMLSelectElement;
-    await waitFor(() => expect(select.value).toBe("spec-inline-hang-5s"));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Fault spec").textContent).toBe("inline:hang · hang-5s"),
+    );
   });
 
   it("renders match criteria builder for existing rule", async () => {
@@ -404,19 +418,19 @@ describe("RuleEditorPanel — cache-box key strategy", () => {
   const openCacheboxAction = async () => {
     const user = userEvent.setup();
     renderPanel({ isNew: true, ruleId: null });
-    await user.selectOptions(screen.getByLabelText("Action type"), "cachebox");
-    return screen.getByLabelText("Key strategy") as HTMLSelectElement;
+    await pickOption(user, screen.getByLabelText("Action type"), "cachebox");
+    return { user, trigger: screen.getByLabelText("Key strategy") };
   };
 
   it("offers every key strategy the backend accepts", async () => {
-    const select = await openCacheboxAction();
-    const values = Array.from(select.options).map((o) => o.value);
+    const { user, trigger } = await openCacheboxAction();
+    const values = await optionValues(user, trigger);
     expect(values.sort()).toEqual([...BACKEND_KEY_STRATEGIES].sort());
   });
 
   it("defaults a new rule to the platform default key strategy", async () => {
-    const select = await openCacheboxAction();
-    expect(select.value).toBe("canonical_v2");
+    const { trigger } = await openCacheboxAction();
+    expect(trigger.textContent).toBe("canonical v2 (default)");
   });
 
   it("hydrates an existing rule saved with exact_with_host_norm", async () => {
@@ -433,8 +447,6 @@ describe("RuleEditorPanel — cache-box key strategy", () => {
     renderPanel({ isNew: false, ruleId: "rule-host-norm" });
 
     await screen.findByDisplayValue("cachebox-host-norm");
-    expect((screen.getByLabelText("Key strategy") as HTMLSelectElement).value).toBe(
-      "exact_with_host_norm",
-    );
+    expect(screen.getByLabelText("Key strategy").textContent).toBe("exact + host (normalized)");
   });
 });

@@ -101,3 +101,47 @@ describe("FaultEditor delete", () => {
     expect(onDeleted).not.toHaveBeenCalled();
   });
 });
+
+describe("FaultEditor fault type", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(faultsApi.getFaultCatalog).mockResolvedValue([
+      {
+        category: "inline",
+        fault_type: "latency",
+        description: "Adds a fixed delay before the handler runs",
+        network_required: false,
+        params: [{ name: "delay", type: "duration", required: true, default: "250ms" }],
+      },
+      {
+        category: "inline",
+        fault_type: "hang",
+        description: "Holds the request until it times out",
+        network_required: false,
+        params: [{ name: "hang_for", type: "duration", required: true, default: "5s" }],
+      },
+    ]);
+    vi.mocked(faultsApi.getFaultSpec).mockResolvedValue(SPEC);
+    vi.mocked(rulesApi.listRules).mockResolvedValue([]);
+  });
+
+  it("picks the fault type from the Select, each type with its description", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("latency-250ms");
+    const type = await screen.findByRole("combobox", { name: "Inline fault" });
+    expect(type.textContent).toBe("latency");
+    // The chosen type's description is the field's help.
+    expect(screen.getByText("Adds a fixed delay before the handler runs")).toBeTruthy();
+    expect(screen.getByLabelText(/delay/)).toBeTruthy();
+
+    await user.click(type);
+    const hang = screen.getByRole("option", { name: "hang" });
+    expect(within(hang).getByText("Holds the request until it times out")).toBeTruthy();
+    await user.click(hang);
+
+    expect(screen.getByRole("combobox", { name: "Inline fault" }).textContent).toBe("hang");
+    expect(await screen.findByRole("textbox", { name: /hang for/ })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: /^delay/ })).toBeNull();
+  });
+});

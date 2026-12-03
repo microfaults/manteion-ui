@@ -4,7 +4,7 @@ import { PhasePill } from "@/components/phase-pill";
 import { StatusPill } from "@/components/status-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import { phasesApi } from "@/lib/api";
 import type { PhaseFinalStatus } from "@/lib/api/phases";
 import type { RuleRef } from "@/lib/experiment-draft";
@@ -162,9 +162,10 @@ function PhaseRow({
                 >
                   Stop
                 </Button>
-                <NativeSelect
+                <Select
                   aria-label={`Stop status for ${phase.name}`}
-                  className="h-8 w-28 text-xs"
+                  size="sm"
+                  className="w-28"
                   value={stopStatus}
                   onChange={(e) => setStopStatus(e.target.value as PhaseFinalStatus)}
                   options={["completed", "failed", "skipped"]}

@@ -170,29 +170,35 @@ Variables are defined in Figma and mirror the shadcn CSS variable convention so 
 
 ## 6. Component inventory
 
-These are shadcn primitives (names, variants) realized in Figma as `COMPONENT_SET` where variants exist. Implementation uses `shadcn/ui` verbatim unless called out.
+Built to the Manteion design system on shadcn, Radix and Tailwind token keys (`src/components/ui/` for primitives, `src/components/` for domain pieces). Focus is the base layer's 2px `ring` outline; text never takes opacity.
 
 | Component | Variants | Notes |
 |---|---|---|
-| **Button** | `primary` \| `secondary` \| `outline` \| `ghost` \| `destructive` × size `md` (default) / `sm` | Primary = blue-600. Destructive for `DELETE /runs`, `kill-switch`. |
-| **Input** | default / error / disabled | 36 h, border `input`, radius 6. |
-| **Textarea** | default / error | For rule JSON, DSL snippets. Mono font. |
-| **Select** | default / open | shadcn select w/ chevron. |
-| **Checkbox, Radio, Switch** | default | Switch used for `rule.enabled`, `mode: passthrough/replay`. |
-| **Badge** | `default` \| `secondary` \| `outline` \| `destructive` \| `status-healthy` \| `status-degraded` \| `status-down` | Status variants pair with a filled dot. |
-| **Card** | default | Padding 24, border `#E4E4E7`, radius 8. Slots: header / content / footer. |
+| **Button**, **IconButton** | `primary` (`default`) \| `secondary` \| `outline` \| `ghost` \| `destructive` \| `link` × `xs` 24 / `sm` 28 / `md` 36 / `lg` 40 / `icon` | `type="button"` by default; `loading` keeps the label and focus and sets `aria-busy`; `href` renders a link. IconButton is named by its label and shows the same words as a tooltip; 44px below 900px and on touch. |
+| **Link** | `inline` \| `standalone` \| `muted`; `arrow`, `external` | Router `Link` (typed `to`/`params`) or `TextLink` for plain hrefs; inline links stay underlined. |
+| **Field**, **Label** | vertical / horizontal | Field wires the label's `for`, `aria-describedby` (error, then help), `aria-invalid` and `aria-required` onto its one control. |
+| **Input**, **Textarea** | `md` / `sm`; mono; invalid; read-only | 14px body type; `input` edge; leading icon and clear button on Input. Textarea is mono on the sunken well unless `mono={false}`. |
+| **Select** | `md` / `sm`; mono; groups; second lines | Radix; the one option list (no native `<select>` remains). Tab closes the list and moves on; options carry `data-value`. |
+| **Combobox** | `md` / `sm`; mono; groups | Type-to-filter input plus listbox (WAI-ARIA 1.2, `aria-activedescendant`) for long lists such as services; built and tested, not yet used by a screen. |
+| **Checkbox**, **RadioGroup**, **Switch** | checkbox indeterminate; radio `default` / `card`; switch `md` / `sm` | Labels and descriptions wired by id; 24px hit areas. |
+| **StatusPill** | `tint` / `plain`; kinds healthy, degraded, down, unknown, running, completed, failed, pending, paused, stopped, live | Every status shows a glyph and its word; phase and experiment statuses keep their own words (draining, skipped, planned, cancelled) through `lib/status-kinds.ts`. |
+| **Badge** | `neutral` \| `outline` \| `primary` \| `destructive` \| `count` \| `simulated`; status variants | Status variants render a StatusPill. |
+| **Status dot** | healthy / degraded / down / unknown / complete / running / stopped | Shows its word, or with `label={false}` is an image named by it. |
+| **Phase pill** | family baseline / isolation / combined; pill or chip | Family by shape (outline, solid, striped; from the name's prefix or `family`), status by glyph; pending and skipped dashed; running pulses. |
+| **Phase hover card** | default | StatusPill header, metrics, rules applied, frozen services, duration; opens on hover and on keyboard focus of its pill. |
+| **Tooltip**, **HoverCard** | default | One 300ms tooltip provider at the root; both open at once on keyboard focus and close on Escape; content is portaled. |
+| **Dialog**, **ConfirmDialog** | dialog `sm` 400 / `md` 480 / `lg` 640 | Focus starts on the first field and returns to the opener; close button last. ConfirmDialog is an `alertdialog`, starts on Cancel and reads its warning through `aria-describedby`. |
+| **Toast** | success / info / error | `toast()` into the one `<Toaster />` mounted at the root; success and info close after 5 s unless hovered or focused. |
+| **EmptyState**, **Skeleton** | empty / no-results / no-data / error; lines, circle | Skeletons appear after 300ms and shimmer at the pulse duration. |
+| **CodeBlock**, **InlineId**, **CopyButton** | block / inline | Ids cut in the middle with the full value for screen readers; "Copied" announced in a polite live region. |
+| **Card** | default | Padding 24, border `border`, radius 8. Slots: header / content / footer. |
 | **StatCard** | default / delta-positive / delta-negative | Label + 30px number + optional delta pill. Used on Dashboard + experiment overview. |
 | **Table** | default | Head row `h-12`, body row `h-12`. Left-align text, right-align numbers, mono for latencies. |
 | **Sidebar item** | default / active / section-label | Active = blue 2px left border + `sidebar-accent` row. |
 | **Tabs** | default | Underline tabs. Used on experiment detail (Overview / Phases / Decomposition / Logs). |
-| **Dialog** | default | Used for create/edit flows and the workflow-graph viewer. |
-| **Toast** | success / error / info | For async confirmations (run started, rule pushed, SDK registered). |
-| **Code block** | inline / block | Mono, `secondary` bg, `foreground` text. |
-| **Status dot** | healthy / degraded / down | 8px filled circle. Reused inside tables, cards, the services list. |
-| **Phase pill** | baseline / isolation / combined / failed | Small colored pill used in the experiment phase timeline. |
 | **Latency histogram sparkline** | default | 80×24 inline sparkline of latency p50/p95/p99. |
 
-Everything else shadcn ships (accordion, popover, tooltip, command menu) is fair game but not called out until a screen asks for it.
+Tabular figures are not set on the body (Inter's tabular feature widens the hyphen); numbers that change in place or must align set `tabular-nums`, and mono values have them already.
 
 ---
 

@@ -11,9 +11,10 @@ import {
   panelTitle,
 } from "@/components/rules/rule-editor.styles";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { faultsApi, rulesApi, servicesApi } from "@/lib/api";
@@ -266,28 +267,25 @@ function RuleEditorForm({
             placeholder="my-rule"
             invalid={issueOn("name") && name.length > 0}
             mono
-            className="text-sm"
           />
         </Field>
 
         <Field label="Service">
-          <NativeSelect
-            aria-label="Service"
+          <Select
+            mono
             value={service}
             onChange={(e) => setService(e.target.value)}
             placeholder="Select service…"
             options={knownServices}
-            className="font-mono text-sm"
           />
         </Field>
 
         <Field label="Action type">
-          <NativeSelect
-            aria-label="Action type"
+          <Select
+            mono
             value={actionType}
             onChange={(e) => setActionType(e.target.value as typeof actionType)}
             options={["fault_spec", "fault_composition", "cachebox"]}
-            className="font-mono text-sm"
           />
         </Field>
 
@@ -303,48 +301,44 @@ function RuleEditorForm({
               onChange={(e) => setFaultCompId(e.target.value)}
               placeholder="comp-…"
               mono
-              className="text-sm"
             />
           </Field>
         )}
         {actionType === "cachebox" && (
           <>
             <Field label="Cachebox mode">
-              <NativeSelect
-                aria-label="Cachebox mode"
+              <Select
+                mono
                 value={cacheboxMode}
                 onChange={(e) => setCacheboxMode(e.target.value as typeof cacheboxMode)}
                 options={["passthrough", "replay", "replay_with_delay"]}
-                className="font-mono text-sm"
               />
             </Field>
             <Field label="Key strategy">
-              <NativeSelect
-                aria-label="Key strategy"
+              <Select
+                mono
                 value={cacheboxKeyStrategy}
                 onChange={(e) =>
                   setCacheboxKeyStrategy(e.target.value as typeof cacheboxKeyStrategy)
                 }
                 options={KEY_STRATEGY_OPTIONS}
-                className="font-mono text-sm"
               />
             </Field>
           </>
         )}
 
         <Field label="Mode">
-          <NativeSelect
-            aria-label="Mode"
+          <Select
+            mono
             value={mode}
             onChange={(e) => setMode(e.target.value as typeof mode)}
             options={["inline", "background"]}
-            className="font-mono text-sm"
           />
         </Field>
 
         <Field label="Injection point">
-          <NativeSelect
-            aria-label="Injection point"
+          <Select
+            mono
             value={injectionPoint || "any"}
             onChange={(e) =>
               setInjectionPoint(
@@ -352,7 +346,6 @@ function RuleEditorForm({
               )
             }
             options={[{ value: "any", label: "(any)" }, "ingress", "egress", "transient", "custom"]}
-            className="font-mono text-sm"
           />
         </Field>
 
@@ -376,7 +369,7 @@ function RuleEditorForm({
 
         <Field
           label="Match priority"
-          hint="Higher numbers are evaluated first when multiple rules match the same request. Typical range 0–100."
+          help="Higher numbers are evaluated first when multiple rules match the same request. Typical range 0–100."
         >
           <Input
             type="number"
@@ -388,7 +381,6 @@ function RuleEditorForm({
             }
             invalid={issueOn("priority")}
             mono
-            className="text-sm"
           />
         </Field>
 
@@ -398,12 +390,11 @@ function RuleEditorForm({
           </summary>
           <div className="space-y-4 pt-2">
             <Field label="Start policy">
-              <NativeSelect
-                aria-label="Start policy"
+              <Select
+                mono
                 value={startPolicy}
                 onChange={(e) => setStartPolicy(e.target.value as typeof startPolicy)}
                 options={["deduplicate_by_rule", "always_start"]}
-                className="font-mono text-sm"
               />
             </Field>
           </div>
@@ -461,24 +452,6 @@ function RuleEditorForm({
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-xs font-medium">{label}</Label>
-      {children}
-      {hint && <p className="text-[11px] leading-normal text-muted-foreground">{hint}</p>}
     </div>
   );
 }

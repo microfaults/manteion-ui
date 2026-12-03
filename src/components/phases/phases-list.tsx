@@ -2,7 +2,7 @@ import { PhasePill } from "@/components/phase-pill";
 import { StatusPill } from "@/components/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -80,14 +80,16 @@ export function PhasesList() {
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
         <Input
           aria-label="Filter phases"
-          className="h-8 w-64 text-xs"
+          size="sm"
+          className="w-64"
           placeholder="phase or experiment name"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <NativeSelect
+        <Select
           aria-label="Status filter"
-          className="h-8 w-40 text-xs"
+          size="sm"
+          className="w-40"
           value={status}
           onChange={(e) => setStatus(e.target.value as typeof status)}
           options={STATUS_FILTERS}

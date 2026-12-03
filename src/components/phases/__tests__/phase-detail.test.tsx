@@ -1,8 +1,10 @@
 import { PhaseDetail } from "@/components/phases/phase-detail";
 import { renderWithRouter } from "@/test-utils/render-with-router";
+import { pickOption } from "@/test-utils/select";
 import { byTextContent } from "@/test-utils/text";
 import type { Experiment, PhaseDetail as PhaseDetailDto } from "@/types/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ isMock: false }));
@@ -189,7 +191,7 @@ describe("PhaseDetail", () => {
     ).toBeTruthy();
     expect(experimentsApi.getPhaseResults).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText("Stop status"), { target: { value: "failed" } });
+    await pickOption(userEvent.setup(), screen.getByLabelText("Stop status"), "failed");
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
     await waitFor(() => expect(phasesApi.stopPhase).toHaveBeenCalledWith("ph-iso", "failed"));
   });

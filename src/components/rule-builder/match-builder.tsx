@@ -1,12 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import {
   type HydratedGroup,
   type HydratedNode,
@@ -246,62 +240,49 @@ function LeafRow({ leaf, onChange, onDelete }: LeafRowProps) {
 
       {/* Field picker — combobox-like with known values, but free-form allowed. */}
       <div className="w-44">
-        <Select value={leaf.field} onValueChange={setField}>
-          <SelectTrigger className="h-8 text-xs font-mono">
-            <SelectValue placeholder="field" />
-          </SelectTrigger>
-          <SelectContent>
-            {KNOWN_FIELDS.map((f) => (
-              <SelectItem key={f.name} value={f.name} className="text-xs">
-                <span className="font-mono">{f.name}</span>
-              </SelectItem>
-            ))}
-            {!KNOWN_FIELDS.some((f) => f.name === leaf.field) ? (
-              <SelectItem value={leaf.field} className="text-xs">
-                <span className="font-mono">{leaf.field}</span> (custom)
-              </SelectItem>
-            ) : null}
-          </SelectContent>
-        </Select>
+        <Select
+          aria-label="Match field"
+          size="sm"
+          mono
+          value={leaf.field}
+          onValueChange={setField}
+          placeholder="field"
+          options={[
+            ...KNOWN_FIELDS.map((f) => f.name),
+            ...(KNOWN_FIELDS.some((f) => f.name === leaf.field)
+              ? []
+              : [{ value: leaf.field, label: `${leaf.field} (custom)` }]),
+          ]}
+        />
       </div>
 
       {/* Operator */}
       <div className="w-32">
         <Select
+          aria-label="Operator"
+          size="sm"
           value={leaf.op}
           onValueChange={(v) => onChange({ ...leaf, op: v as MatchOperator })}
-        >
-          <SelectTrigger className="h-8 text-xs">
-            <SelectValue placeholder="op" />
-          </SelectTrigger>
-          <SelectContent>
-            {ops.map((op) => (
-              <SelectItem key={op} value={op} className="text-xs">
-                {OPERATOR_LABELS[op]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          placeholder="op"
+          options={ops.map((op) => ({ value: op, label: OPERATOR_LABELS[op] }))}
+        />
       </div>
 
       {/* Value */}
       <div className="min-w-0 flex-1">
         {spec.kind === "enum" && spec.values ? (
-          <Select value={String(leaf.value)} onValueChange={(v) => onChange({ ...leaf, value: v })}>
-            <SelectTrigger className="h-8 text-xs">
-              <SelectValue placeholder="value" />
-            </SelectTrigger>
-            <SelectContent>
-              {spec.values.map((v) => (
-                <SelectItem key={v} value={v} className="text-xs">
-                  {v}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <Select
+            aria-label="Value"
+            size="sm"
+            value={String(leaf.value)}
+            onValueChange={(v) => onChange({ ...leaf, value: v })}
+            placeholder="value"
+            options={spec.values}
+          />
         ) : leaf.op === "in" || leaf.op === "not_in" ? (
           <Input
-            className="h-8 font-mono text-xs"
+            size="sm"
+            mono
             placeholder="comma, separated, values"
             value={Array.isArray(leaf.value) ? (leaf.value as string[]).join(", ") : ""}
             onChange={(e) =>
@@ -316,7 +297,8 @@ function LeafRow({ leaf, onChange, onDelete }: LeafRowProps) {
           />
         ) : (
           <Input
-            className="h-8 font-mono text-xs"
+            size="sm"
+            mono
             placeholder="value"
             value={
               typeof leaf.value === "string" || typeof leaf.value === "number"
