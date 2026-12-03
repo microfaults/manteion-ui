@@ -85,5 +85,10 @@ describe("StatCard", () => {
     const row = footer.parentElement as HTMLElement;
     expect(row.className).toContain("flex-nowrap");
     expect(row.className).not.toContain("flex-wrap ");
+    // The row and the card's one column are width-constrained, so the footer
+    // truncates inside the card instead of running past its edge on a phone.
+    expect(row.className.split(" ")).toContain("min-w-0");
+    const card = row.parentElement as HTMLElement;
+    expect(card.className).toContain("grid-cols-[minmax(0,1fr)]");
   });
 });

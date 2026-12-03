@@ -602,6 +602,50 @@ describe("ExperimentDetail", () => {
     expect(body.scrollTop).toBe(0);
   });
 
+  it("keeps inactive panels hidden and out of the tab order", async () => {
+    renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />);
+    const overview = await screen.findByRole("tabpanel");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Phases" }), { button: 0 });
+    await vi.waitFor(() => expect(overview.hasAttribute("hidden")).toBe(true));
+    // No display utility on the panel itself, which would override `hidden`
+    // and leave an empty, focusable panel after the tablist.
+    expect(overview.className).not.toMatch(/(^|\s)(grid|flex|block)(\s|$)/);
+    expect(overview.children).toHaveLength(0);
+    // Only the selected view is exposed as a tab panel.
+    expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+    expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(
+      screen.getByRole("tab", { name: "Phases" }).id,
+    );
+  });
+
+  describe("polling while the experiment runs", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const calls = () => vi.mocked(experimentsApi.getExperiment).mock.calls.length;
+
+    it("polls every second in the mock build, whose phases last 8 s", async () => {
+      env.isMock = true;
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />);
+      await screen.findByRole("heading", { level: 2, name: EXPERIMENT.name });
+      const before = calls();
+      await vi.advanceTimersByTimeAsync(1_100);
+      expect(calls()).toBeGreaterThan(before);
+    });
+
+    it("keeps polling every 5 s in operator builds", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />);
+      await screen.findByRole("heading", { level: 2, name: EXPERIMENT.name });
+      const before = calls();
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(calls()).toBe(before);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(calls()).toBeGreaterThan(before);
+    });
+  });
+
   it("prints the error rate with the chart's one percent format", async () => {
     vi.mocked(experimentsApi.getExperimentResults).mockResolvedValue({
       ...(await experimentsApi.getExperimentResults("exp-1")),

@@ -146,7 +146,7 @@ export function StatCard({
   const failed = error !== undefined && error !== null && error !== false;
   return (
     <Card
-      className={cn("grid min-w-0 gap-2 px-5 py-4", className)}
+      className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 px-5 py-4", className)}
       style={style}
       aria-busy={loading || undefined}
     >
@@ -167,7 +167,10 @@ export function StatCard({
         empty={empty || failed}
         skeletonWidth={120}
       />
-      <div className="flex min-h-4 flex-nowrap items-center gap-x-2 text-small text-muted-foreground">
+      <div
+        data-part="footer-row"
+        className="flex min-h-4 min-w-0 flex-nowrap items-center gap-x-2 text-small text-muted-foreground"
+      >
         {loading ? <Skeleton width={90} height={10} /> : null}
         {!loading && failed ? <span className="text-destructive">{error}</span> : null}
         {!loading && !failed && empty ? <span>No data for this range</span> : null}

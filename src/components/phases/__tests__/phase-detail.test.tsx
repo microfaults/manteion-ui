@@ -5,7 +5,7 @@ import { byTextContent } from "@/test-utils/text";
 import type { Experiment, PhaseDetail as PhaseDetailDto } from "@/types/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ isMock: false }));
 vi.mock("@/lib/env", () => ({
@@ -256,9 +256,7 @@ describe("PhaseDetail", () => {
     engine.driven.add("ph-iso");
     renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
     // An engine-driven phase ends after the 8 s step: measured against it, never past it.
-    const mockTiming = await screen.findByText(
-      byTextContent(/^8 s \/ 8 s · 100% · time-based/),
-    );
+    const mockTiming = await screen.findByText(byTextContent(/^8 s \/ 8 s · 100% · time-based/));
     const tag = within(mockTiming).getByText("accelerated");
     expect(tag.getAttribute("title")).toBe("Phases advance every 8 seconds in this simulation");
   });
@@ -362,6 +360,34 @@ describe("PhaseDetail", () => {
       "max-nav:hidden",
     );
     expect(workflows.textContent).not.toMatch(/\brps\b/);
+  });
+
+  describe("polling while the phase runs", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const calls = () => vi.mocked(phasesApi.getPhaseDetail).mock.calls.length;
+
+    it("polls every second in the mock build, whose phases last 8 s", async () => {
+      env.isMock = true;
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
+      await screen.findByRole("heading", { level: 2, name: "isolation-productcatalog" });
+      const before = calls();
+      await vi.advanceTimersByTimeAsync(1_100);
+      expect(calls()).toBeGreaterThan(before);
+    });
+
+    it("keeps polling every 5 s in operator builds", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
+      await screen.findByRole("heading", { level: 2, name: "isolation-productcatalog" });
+      const before = calls();
+      await vi.advanceTimersByTimeAsync(4_000);
+      expect(calls()).toBe(before);
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(calls()).toBeGreaterThan(before);
+    });
   });
 
   it("shows a skeleton while the phase loads, never Loading phase…", async () => {

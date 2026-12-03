@@ -4,7 +4,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import path from "node:path";
-import { socialMetaTags } from "./src/lib/social-meta";
+import { socialMetaTags } from "./src/lib/social-meta.ts";
 
 /** `/prometheus` root is not the Prometheus web UI (that app uses absolute `/graph`, `/static/...`). Only `/prometheus/api/v1/*` is meant for fetch; browsing `/prometheus` shows this hint in dev. */
 function prometheusDevLanding(): Plugin {

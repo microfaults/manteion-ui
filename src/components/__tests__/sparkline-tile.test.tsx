@@ -83,6 +83,10 @@ describe("ObservabilityCard", () => {
     const footer = screen.getByText(long);
     expect(footer.className.split(" ")).toContain("truncate");
     expect(footer.getAttribute("title")).toBe(long);
-    expect((footer.parentElement as HTMLElement).className).toContain("flex-nowrap");
+    const row = footer.parentElement as HTMLElement;
+    expect(row.className).toContain("flex-nowrap");
+    // Width-constrained, so the footer truncates inside the tile.
+    expect(row.className.split(" ")).toContain("min-w-0");
+    expect((row.parentElement as HTMLElement).className).toContain("grid-cols-[minmax(0,1fr)]");
   });
 });

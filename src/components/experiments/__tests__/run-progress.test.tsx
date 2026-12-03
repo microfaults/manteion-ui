@@ -2,7 +2,7 @@ import { RunProgress } from "@/components/experiments/run-progress";
 import { renderWithRouter } from "@/test-utils/render-with-router";
 import { byTextContent } from "@/test-utils/text";
 import type { Experiment, PhaseSummary } from "@/types/api";
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/env", () => ({ IS_MOCK: false }));
@@ -80,5 +80,22 @@ describe("RunProgress", () => {
       <RunProgress experiment={{ ...EXP, phases: [EXP.phases[0] as PhaseSummary] }} />,
     );
     expect(container.querySelector("[aria-label='Run progress']")).toBeNull();
+  });
+
+  it("counts the elapsed time up every second between polls when given no clock", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(START + 120_000 + 3_000);
+      renderWithRouter(<RunProgress experiment={EXP} />);
+      const line = await screen.findByText(byTextContent(/^\d+ s \/ 2 min/));
+      const seconds = () => Number(/^(\d+) s/.exec(line.textContent ?? "")?.[1]);
+      const first = seconds();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_000);
+      });
+      expect(seconds()).toBeGreaterThanOrEqual(first + 2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

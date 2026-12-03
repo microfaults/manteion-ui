@@ -48,7 +48,7 @@ export function SparklineTile({
 }: SparklineTileProps) {
   return (
     <Card
-      className={cn("grid min-w-0 gap-2 px-5 pb-3 pt-4", className)}
+      className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 px-5 pb-3 pt-4", className)}
       style={style}
       aria-busy={loading || undefined}
     >
@@ -71,7 +71,10 @@ export function SparklineTile({
       ) : (
         <Sparkline data={data} series={series} />
       )}
-      <div className="flex min-h-4 flex-nowrap items-center gap-x-2 text-small text-muted-foreground">
+      <div
+        data-part="footer-row"
+        className="flex min-h-4 min-w-0 flex-nowrap items-center gap-x-2 text-small text-muted-foreground"
+      >
         {!loading && !empty && delta ? (
           <span className="shrink-0">
             <StatDelta delta={delta} fallbackTone="neutral" />
