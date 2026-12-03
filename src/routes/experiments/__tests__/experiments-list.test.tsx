@@ -67,4 +67,16 @@ describe("Experiments list", () => {
     const link = await screen.findByRole("link", { name: "baseline, completed" });
     expect(link.getAttribute("href")).toBe("/phases/ph-1");
   });
+
+  it("keeps the experiment and its status below 900px; the rest are hidden", async () => {
+    const Page = Route.options.component as React.ComponentType;
+    renderWithRouter(<Page />);
+    await screen.findByRole("link", { name: "baseline, completed" });
+    const heads = screen.getAllByRole("columnheader");
+    const shown = heads.filter((h) => !h.className.includes("max-nav:hidden"));
+    expect(shown.map((h) => h.textContent)).toEqual(["Experiment", "Status"]);
+    const row = screen.getByRole("link", { name: "baseline, completed" }).closest("tr");
+    const cells = [...(row?.querySelectorAll("td") ?? [])];
+    expect(cells.filter((c) => c.className.includes("max-nav:hidden"))).toHaveLength(5);
+  });
 });

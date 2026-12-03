@@ -217,7 +217,8 @@ Tabular figures are not set on the body (Inter's tabular feature widens the hyph
 
 - **Sidebar.** 240px with the mark, `Manteion`, the environment and the nav sections. It collapses to a 56px icon rail on request, with the button in its foot or the `[` key (ignored while typing); the choice is remembered in `localStorage` under `manteion:sidebar-collapsed`.
 - **Below 900px.** An app bar with a menu button, the mark and the page title replaces the sidebar; the menu opens the sidebar as a drawer (Radix Dialog, focus trapped). Escape, the backdrop, the close button or a nav item closes it, and focus returns to the menu button.
-- **PageHeader.** 56px and sticky on every page: `online-boutique / ancestors / title`, the title being the page's only `h1` (object pages show their id in mono). It sets the document title to `<title> · Manteion` (`Page not found · Manteion` for unknown paths; the landing page stays `Manteion`). Below 900px a back link to the nearest ancestor replaces the crumbs.
+- **PageHeader.** 56px and sticky on every page: `online-boutique / ancestors / title`, the title being the page's only `h1` (object pages show their id in mono). It sets the document title to `<title> · Manteion` (`Page not found · Manteion` for unknown paths; the landing page stays `Manteion`). Below 900px a back link to the nearest ancestor replaces the crumbs, and the header wraps: the title keeps at least 14rem and the meta and actions move to a second row when they do not fit, so a long mono id is never squeezed by its buttons. An optional tab band under the header holds a page's views (the experiment page's Overview, Phases and Observability).
+- **Lists below 900px.** Record lists keep only their identifying column and their status or primary control (DataTable's `hideBelow: "nav"`, or `max-nav:hidden` on plain tables); the other values stay one tap away in the row's panel or page, so no list scrolls sideways. Data previews whose columns are the data (dataset sample rows, workflow JSON) still scroll inside their frame. There is no "built for desktop widths" notice.
 - **List and detail.** Rules, Faults and Services use ListDetail: the panel sits beside the list from 1200px, slides over it at 900–1199px and fills the area under the page header below 900px. The open item is the `selected` search param (`new` for a draft), so a reload or a shared link reopens it and Back closes it. Escape or the close button closes the panel and focus returns to the row. A `selected` id that names nothing shows a not-found state with Clear selection.
 - **DemoNotice.** Mock build only: one line above every console page (label, detail, About link; the detail drops below 640px) and a card on the landing page at `/#about`. Every word lives in `src/components/layout/demo-copy.ts`.
 
@@ -233,12 +234,14 @@ Purpose: one glance at "is the platform healthy, is anything running, what's the
 
 **Observability row — 4 SparklineTiles** (request rate in req/s, p99 latency, error rate, cache-box hit rate) with a MetricRangeSelector (5m, 15m, 30m, 1h). In the mock build every number tile on the page carries the "Simulated" badge, the heading is "Observability" rather than "Live observability", Live is hidden and nothing mentions Grafana. Operator builds keep "Live observability" with the subtitle `Prometheus · <namespace>`, offer Live, show the Prometheus error banner on a failed query, and put an "Open in Grafana" button on each tile only when `VITE_GRAFANA_URL` is set.
 
-**Middle row — Recent experiments table** (8 rows):
-- columns: Experiment name (+ workflows subtitle) · Workflows · Phase · Started · Duration · p99 · Status badge
-- Each row is an experiment, not an individual zeus run. The Workflows column shows all workflows associated with that experiment.
+Tile footers name their scope and the selected range in one line (`platform total · last 1h`, `checkout workflow · last 15m`, `all services · last 30m`); a footer too long for its tile is cut with an ellipsis and keeps its full text in `title`, so every tile's value row lines up.
 
-**Bottom row — Services panel** (reuse of Services list, 8 rows, link to `/services`):
-- columns: Service · Status dot · CPU · Active faults · Rule version · Last tested
+**Middle row — Recent experiments** (an h2 section with "View all →" to `/experiments`, and the Simulated badge in the mock build):
+- a DataTable: Experiment (a link to its run) · Workflows · Phase · Started · Duration · Progress · Status, the status as a plain StatusPill (glyph and word: "Completed", "Planned", "Cancelled"). Below 900px only Experiment and Status show.
+- Each row is an experiment, not an individual zeus run. Skeleton rows while loading; an empty state when empty or failed.
+
+**Bottom row — Services panel** ("11 services", "View all →" to `/services`, Simulated in the mock build):
+- ServiceRows: a status glyph whose word is read before the full mono name, a sub-line, and the request rate in whole req/s on the right. Sorted by status (down, degraded, unknown, healthy), then name. Skeleton rows while loading. The Prometheus explanation shows in operator builds only.
 
 Remove from current mockup: "Failing Services 1" as a card-inside-a-card pattern. The red/green dots on the services table carry that signal.
 
@@ -253,7 +256,7 @@ Remove from current mockup: "Failing Services 1" as a card-inside-a-card pattern
 The "Fault Inject" screen today conflates "create a rule" with "run an experiment." Split them: this screen is purely **CRUD over `Rule`**, and rules reference fault primitives from the Faults library.
 
 - Header with "New rule" (primary blue).
-- Left: rule table (a DataTable) — Rule (name and subtitle) · Service · Target · Match priority · Status (enable switch). Sort by rule name from the header (ascending, descending, off; `sort=name&dir=asc|desc` in the URL), filter by service from the toolbar (`service=<name>`), search by name or service (kept local), and a polite count ("6 of 14 rules"). Sort and filter survive opening and closing a rule and a reload; unknown values are ignored. Skeleton rows while loading; "No rules yet." with New rule, or a no-results state naming the filters with Clear filters.
+- Left: rule table (a DataTable) — Rule (name and subtitle) · Service · Target · Match priority · Status (enable switch). The list is sorted by name, ascending, when the URL has no sort; the header cycles ascending → descending (`sort=name&dir=desc`) → back to the default with no params. Below 900px only Rule and Status show, and the Rule cell's second line names the service in mono. Target is a TargetBadge: a neutral mono badge with a glyph per target, never coloured. The rule panel shows a form skeleton while it loads. filter by service from the toolbar (`service=<name>`), search by name or service (kept local), and a polite count ("6 of 14 rules"). Sort and filter survive opening and closing a rule and a reload; unknown values are ignored. Skeleton rows while loading; "No rules yet." with New rule, or a no-results state naming the filters with Clear filters.
 - Right, on select: **Rule editor panel**:
   - Name, Service (select), Enabled switch, Priority (int).
   - **Target** — radio: "Apply a fault" → Fault-primitive picker (from Faults library, with inline preview of params); or "Cache-box mode" → radio of passthrough / replay / replay-with-delay.
@@ -266,7 +269,7 @@ The "Fault Inject" screen today conflates "create a rule" with "run an experimen
 
 Library of reusable fault primitives. A fault primitive is a named, parameterized spec (type + params) that one or more rules reference.
 
-- Left: faults table — Name · Type pill (inline / network / resource) · Params summary (e.g. `latency 250ms ± 50ms`) · Used-by count · Updated.
+- Left: faults table, the same DataTable pattern as Rules — Name (mono, with "1 rule uses this" / "3 rules use this" under it) · Type (a TargetBadge: inline / network / resource) · Params summary · Used by. Sorted by name by default (`sort`, `dir` in the URL); filter chips Inline, Network and Resource with counts (`type=` a comma list in the URL; none pressed shows all), a search by name or type, and the count ("2 of 5 faults"). Below 900px only Name and Type show. Skeleton rows while loading; "No faults yet." with New fault; a no-results state naming the filters with Clear filters.
 - Right, on select: **Fault editor panel** — Name, Type tabs (Inline | Network | Resource), per-type fields:
   - **Inline:** latency (ms + jitter), http-error (status), hang (duration).
   - **Network:** toxic type (RST / blackhole / loss / throttle / drip), per-toxic params. Runs via the TCP proxy.
@@ -278,7 +281,8 @@ Library of reusable fault primitives. A fault primitive is a named, parameterize
 ### 7.5 Workflows
 
 - Grid of workflow cards — Name · targets (chip list) · `estimated_rps_per_vu` · Updated.
-- On click: **Workflow detail** — two-pane view. Left: tree view of the DSL v2 (sequence/parallel/delay/optional/request nodes, collapsible). Right: selected-node property inspector (path, method, body, variants, extracts, delay).
+- On click: **Workflow detail** — two-pane view. Left: tree view of the DSL v2 (sequence/parallel/delay/optional/request nodes, collapsible). Right: selected-node property inspector (path, method, body, variants, extracts, delay). Every inspector field, the wait policy included, is read-only: the workflows API has no update call.
+- A k6 workflow's rate is an arrival rate of journeys, each making several requests, so it reads "3 journeys/s"; a vegeta attack's rate reads "N req/s". The card's estimate reads "est. req/s per VU".
 - Toolbar: "Validate against dataset" (picks a dataset, calls `POST /workflows/{id}/validate`).
 - Existing "service dependency graph" popup stays, now as a **secondary** view under a tab labeled **Topology** — it's derived from `targets[]` + OTel trace discovery, not part of the editable DSL.
 - "Add step" modal (the cURL-style editor in the current mockup) gets replaced by the tree editor's "insert request node" action — but the cURL import remains as a quick-path dialog: paste a cURL, get a populated request node.
@@ -292,8 +296,10 @@ Library of reusable fault primitives. A fault primitive is a named, parameterize
 
 **List view:** Name · Status (draft / running / complete / failed) · Phases (mini timeline of colored pills) · Started · Duration · Created by.
 
-**Detail view (tabs):**
-1. **Overview** — summary card (name, hypothesis, services targeted), `Run` primary action if status is draft.
+**Detail view.** The PageHeader carries the id (mono), the status and the lifecycle actions; its tab band holds Overview, Phases and Observability (a Radix tab list named "Experiment views", each view a labelled tab panel). Loading shows skeleton tiles; a failed load shows an error state under the same header.
+1. **Overview** — in this order: RunProgress while a phase is in flight (a PhasePill track in run order, each pill linked to its phase, the active phase's StatusPill with "Phase 2 of 3 · name", and its time-based progress with the percentage as text); for the demo's sample experiment only (mock build), the sample panel; then the summary (name, description, hypothesis, services targeted in mono), the stat tiles (Phases, Requests as an exact count "2,495", Error rate with the one percent format the charts use, Worst p99 with its phase) and the Plan and Results cards. Nothing auto-scrolls or switches tabs when a run completes.
+   - **The sample panel.** A PhaseComparison of browse p95 per phase, built from the phases' stored results (the engine stores the recorded figures when it replays), subtitled "Recorded on 2026-08-25" and captioned "3 × 120 s, replayed fast" only when every phase replayed the recording; otherwise it carries the Simulated badge. Under it a plain note: "Replay of a run recorded on 2026-08-25: 3 × 120 s of browse load at 3 journeys/s, played back fast, 8 s per phase here", with the exact request count once complete. When the run completes with every phase recorded, a "What you just saw" card gives the three p95 values and the change, why p95 pays the delay about seven times over, and next steps: the landing page's figures (`/#measured`), the rule, its fault and each phase. The words live in `SAMPLE_RUN_COPY` (`demo-copy.ts`).
+   - In the mock build a phase the engine drives is measured against its 8 s step ("3 s / 8 s · 38%"), not its planned 120 s.
 2. **Phases** — phase timeline editor. Rows are phases (`baseline`, `isolation-1a`, `isolation-1b`, `isolation-2a`, `isolation-2b`, `combined`). Columns are: Rule state (what atropos rules apply), Workflow, Dataset, VUs, Duration, Status pill. Drag to reorder. "Add phase" inserts a configured row.
 3. **Observability** — per-phase charts on the planned timeline, one band per phase (the fault phase tinted): Latency (p95 and p50), Request rate and Error rate. Each finished phase contributes one value at the middle of its window, because a phase reports one summary when it ends; no per-interval series is drawn or made up. Every measured value is drawn as a point, so a run with one finished phase still shows its figures; a band too narrow for its name is left unlabelled. Before any phase ends the tab says "No completed phases yet"; while finished phases' results load the charts show their loading state, and a failed fetch says "Couldn't load phase results". In the mock build the sample's recorded figures are dated ("recorded on 2026-08-25") and anything generated carries the "Simulated" badge. Operator builds with `VITE_GRAFANA_URL` show the four Grafana panels instead (see 7.10).
 4. **Logs** — aggregated SSE tail across all runs in the experiment, filterable by phase.
@@ -301,6 +307,13 @@ Library of reusable fault primitives. A fault primitive is a named, parameterize
 **No Decomposition tab.** The latency-decomposition math (Δ_service, interaction matrix) is not exposed in the UI until the research assumptions are settled. See §8 for the parking-lot note.
 
 **Add experiment dialog:** Name · Hypothesis (textarea) · Workflow (select; multi) · Targeted services (multi) · "Auto-plan phases" toggle (pre-populates baseline + one isolation per service + one combined).
+
+### 7.7a Landing page (mock build only)
+
+- The Online Boutique diagram has two layouts of the same six nodes, the "One process" frame and the same captions: the wide one scales to its container from 900px (at most 960px, never scrolling sideways), and a vertical one replaces it below 900px.
+- "What that run measured" is the `#measured` anchor the sample run's summary links back to.
+- The footer adds one factual line from the repository's own words (the operator console of faults-lab, a fault-injection testbed for microservices; five repositories under microfaults on GitHub).
+- A demo build with `VITE_SITE_URL` set gets Open Graph and Twitter tags (title, the hero lead as description, url) with `public/og-image.png`, a 1200 × 630 capture of the first screen of the demo build. Operator builds get none.
 
 ### 7.8 Runs (new)
 

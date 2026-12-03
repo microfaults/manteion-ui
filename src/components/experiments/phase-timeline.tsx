@@ -6,7 +6,7 @@
  * the zeus fallback when terminal, failure reasons, and per-phase actions.
  */
 
-import { AcceleratedTag } from "@/components/experiments/accelerated-tag";
+import { AcceleratedTag, displayProgress } from "@/components/experiments/accelerated-tag";
 import { PhaseRowResults } from "@/components/experiments/phase-row-results";
 import { PhasePill } from "@/components/phase-pill";
 import { StatusPill } from "@/components/status-pill";
@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { phasesApi } from "@/lib/api";
 import type { PhaseFinalStatus } from "@/lib/api/phases";
 import type { RuleRef } from "@/lib/experiment-draft";
-import { baselinePhase, phaseDatasetIds, phaseProgress } from "@/lib/phase-metrics";
+import { baselinePhase, phaseDatasetIds, workflowRateLabel } from "@/lib/phase-metrics";
 import { phaseStatusPill } from "@/lib/status-kinds";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
 import { useZeusRun } from "@/lib/use-zeus-run";
@@ -120,9 +120,11 @@ function PhaseRow({
     >
       <div className="flex flex-wrap items-start gap-3">
         <PhasePill name={phase.name} status={phase.status} widthPx={14} className="mt-1 h-5" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-sm font-medium">{phase.name}</span>
+            <span className="font-mono text-sm font-medium [overflow-wrap:anywhere]">
+              {phase.name}
+            </span>
             <StatusPill {...phaseStatusPill(phase.status)} />
             {phase.persist_cache ? (
               <Badge variant="outline" className="font-mono text-[10px]">
@@ -133,7 +135,7 @@ function PhaseRow({
           <Timing phase={phase} now={now} />
         </div>
         {onAction ? (
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             {phase.status === "running" || phase.status === "draining" ? (
               <Button
                 size="sm"
@@ -195,8 +197,9 @@ function PhaseRow({
               >
                 <span className="font-mono">{workflowNames[w.workflow_id] ?? w.workflow_id}</span>
                 <span className="text-muted-foreground">
-                  · {w.vus ?? "—"} VUs{w.rate_rps ? ` · ${w.rate_rps} rps` : ""} ·{" "}
-                  {w.duration_sec ?? "—"}s
+                  · {w.vus ?? "—"} VUs
+                  {workflowRateLabel(w) ? ` · ${workflowRateLabel(w)}` : ""} ·{" "}
+                  <span className="font-mono">{w.duration_sec ?? "—"}s</span>
                 </span>
                 {w.zeus_run_id ? <ZeusRunStatus runId={w.zeus_run_id} live={active} /> : null}
                 {w.zeus_attack_id ? (
@@ -281,7 +284,7 @@ function PhaseRow({
 }
 
 function Timing({ phase, now }: { phase: PhaseSummary; now?: number }) {
-  const progress = phaseProgress(phase, now);
+  const progress = displayProgress(phase, now);
   if (phase.status === "pending") {
     return (
       <p className="mt-0.5 text-xs text-muted-foreground">
@@ -299,6 +302,7 @@ function Timing({ phase, now }: { phase: PhaseSummary; now?: number }) {
           <span className="tabular-nums">
             {formatDurationMs(progress.elapsedMs)}
             {planned}
+            {progress.fraction != null ? ` · ${Math.round(progress.fraction * 100)}%` : ""}
           </span>{" "}
           · time-based
           <AcceleratedTag phaseId={phase.id} />

@@ -5,8 +5,8 @@
  * From 900px the sidebar sits on the left and collapses to a 56px rail on
  * request (the foot button or `[`); the choice is remembered. Below 900px an
  * app bar with the page title replaces it, and the menu button opens the
- * sidebar as a drawer. The demo build adds the DemoNotice bar and the desktop
- * notice.
+ * sidebar as a drawer. The demo build adds the DemoNotice bar, which keeps
+ * only its label and link below 640px.
  */
 import { IconButton } from "@/components/ui/button";
 import { BP_NAV, useMinWidth } from "@/lib/breakpoints";
@@ -16,7 +16,6 @@ import { useRouterState } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DemoNotice } from "./demo-notice";
-import { DesktopNotice } from "./desktop-notice";
 import { BRAND, PageTitleContext } from "./page-title";
 import { Sidebar } from "./sidebar";
 
@@ -86,7 +85,6 @@ export function Shell({ children }: ShellProps) {
         ref={rootRef}
         className="flex h-full flex-col overflow-hidden bg-background text-foreground"
       >
-        {IS_MOCK ? <DesktopNotice /> : null}
         <div className="flex min-h-0 flex-1">
           {wide ? <Sidebar collapsed={collapsed} onToggle={toggle} /> : null}
           <ContentColumn>

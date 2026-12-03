@@ -74,6 +74,21 @@ function wrap(ui: React.ReactNode) {
 const row = (name: string) => screen.getByRole("listitem", { name: `Phase ${name}` });
 
 describe("PhaseTimeline", () => {
+  it("reads a k6 rate as journeys/s and keeps the configured duration verbatim", () => {
+    const exp = experiment([
+      phase({
+        id: "ph-plain",
+        name: "plain",
+        status: "pending",
+        workflows: [{ workflow_id: "wf-browse", vus: 10, rate_rps: 3, duration_sec: 120 }],
+      }),
+    ]);
+    render(wrap(<PhaseTimeline experiment={exp} rules={[]} workflowNames={{}} />));
+    const plain = row("plain");
+    expect(within(plain).getByText(byTextContent(/10 VUs · 3 journeys\/s · 120s$/))).toBeTruthy();
+    expect(plain.textContent).not.toMatch(/\brps\b/i);
+  });
+
   beforeEach(() => {
     env.isMock = false;
     vi.clearAllMocks();
@@ -153,15 +168,17 @@ describe("PhaseTimeline", () => {
     );
 
     const baseline = row("baseline");
-    expect(await within(baseline).findByText("61ms")).toBeTruthy();
-    expect(within(baseline).getByText("104.6")).toBeTruthy();
+    expect(await within(baseline).findByText("61.2 ms")).toBeTruthy();
+    expect(within(baseline).getByText("105 req/s")).toBeTruthy();
     expect(within(baseline).getByText("0.21%")).toBeTruthy();
     expect(within(baseline).getByText("checkout-burst")).toBeTruthy();
     expect(within(baseline).getByText("ds-users")).toBeTruthy();
     expect(within(baseline).queryByText(/via zeus run stats/)).toBeNull();
 
     const iso = row("isolation-productcatalog");
-    expect(within(iso).getByText(byTextContent(/3m 24s \/ 5m · time-based/))).toBeTruthy();
+    expect(
+      within(iso).getByText(byTextContent(/3 min 24 s \/ 5 min · 68% · time-based/)),
+    ).toBeTruthy();
     expect((within(iso).getByRole("progressbar") as HTMLProgressElement).value).toBe(68);
     expect(within(iso).getByText("hang-catalog")).toBeTruthy();
     expect(within(iso).getByText("cartservice")).toBeTruthy();
@@ -250,8 +267,8 @@ describe("PhaseTimeline", () => {
 
     const baseline = row("baseline");
     expect(await within(baseline).findByText(/via zeus run stats/)).toBeTruthy();
-    expect(within(baseline).getByText("25ms")).toBeTruthy(); // 24.8 ms rounds
-    expect(within(baseline).getByText("1.00%")).toBeTruthy(); // 30 / 3000
+    expect(within(baseline).getByText("24.8 ms")).toBeTruthy(); // one decimal
+    expect(within(baseline).getByText("1.0%")).toBeTruthy(); // 30 / 3000
     expect(within(baseline).getByText(/30 iterations dropped/)).toBeTruthy();
     expect(await within(baseline).findByText(/thresholds breached/)).toBeTruthy();
 
@@ -323,6 +340,23 @@ describe("PhaseTimeline", () => {
       render(wrap(<PhaseTimeline experiment={exp} rules={[]} />));
       expect(within(row("baseline")).queryByText("accelerated")).toBeNull();
     });
+
+    it("measures an engine-driven phase against the 8 s step, not its 60 s plan", () => {
+      const exp = startInEngine();
+      env.isMock = true;
+      const start = Date.parse(exp.phases[0]?.started_at ?? "");
+      render(wrap(<PhaseTimeline experiment={exp} rules={[]} now={start + 3_000} />));
+      expect(
+        within(row("baseline")).getByText(byTextContent(/^3 s \/ 8 s · 38% · time-based/)),
+      ).toBeTruthy();
+    });
+
+    it("keeps the plan's length in operator builds", () => {
+      const exp = startInEngine();
+      const start = Date.parse(exp.phases[0]?.started_at ?? "");
+      render(wrap(<PhaseTimeline experiment={exp} rules={[]} now={start + 3_000} />));
+      expect(within(row("baseline")).getByText(byTextContent(/^3 s \/ 1 min · 5%/))).toBeTruthy();
+    });
   });
 
   it("shows a skeleton, never Loading results…, while a phase's results load", async () => {
@@ -361,7 +395,7 @@ describe("PhaseTimeline", () => {
       wrap(<PhaseTimeline experiment={exp} rules={RULES} onPhaseAction={() => {}} now={NOW} />),
     );
     const baseline = row("baseline");
-    await within(baseline).findByText("104.6");
+    await within(baseline).findByText("105 req/s");
     const details = within(baseline)
       .getByText("Fault events")
       .closest("details") as HTMLDetailsElement;

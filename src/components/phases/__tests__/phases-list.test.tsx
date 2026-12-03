@@ -80,4 +80,12 @@ describe("PhasesList", () => {
     await waitFor(() => expect(screen.getByText("1 of 4 phases")).toBeTruthy());
     expect(screen.getByRole("link", { name: "isolation-cartservice" })).toBeTruthy();
   });
+
+  it("keeps the phase and its status below 900px", async () => {
+    renderWithRouter(<PhasesList />);
+    await screen.findAllByRole("row");
+    const heads = await screen.findAllByRole("columnheader");
+    const shown = heads.filter((h) => !h.className.includes("max-nav:hidden"));
+    expect(shown.map((h) => h.textContent)).toEqual(["Phase", "Status"]);
+  });
 });

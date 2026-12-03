@@ -7,11 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { faultsApi, rulesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import type { FaultSpecInput } from "@/lib/api/faults";
+import { plural } from "@/lib/utils";
 import type { FaultCategory, FaultSpec, Rule } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
@@ -250,7 +252,7 @@ export function FaultEditor({ faultId, onSaved, onDeleted, onClose }: FaultEdito
       <p className="text-small text-muted-foreground">
         {isNew
           ? "Inline fault · unreferenced"
-          : `${categoryLabel} fault · referenced by ${usedByRules.length} rule${usedByRules.length === 1 ? "" : "s"}`}
+          : `${categoryLabel} fault · ${plural(usedByRules.length, "rule", "uses this", "use this")}`}
       </p>
 
       <div className="mt-5 flex flex-col gap-5">
@@ -284,7 +286,10 @@ export function FaultEditor({ faultId, onSaved, onDeleted, onClose }: FaultEdito
           <div className="space-y-1.5">
             <Label className="text-label">{categoryLabel} fault</Label>
             {catalogQuery.isLoading ? (
-              <p className="text-xs text-muted-foreground">Loading fault catalog…</p>
+              // The Select's shape while the catalog loads.
+              <div data-testid="fault-type-skeleton" aria-busy="true">
+                <Skeleton height={36} className="rounded-md" />
+              </div>
             ) : (
               <p className="text-xs text-destructive">
                 Could not load the fault catalog (

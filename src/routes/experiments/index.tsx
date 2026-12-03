@@ -4,6 +4,7 @@ import { PhaseHoverCard } from "@/components/phase-hover-card";
 import { PhasePill } from "@/components/phase-pill";
 import { StatusPill } from "@/components/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -16,7 +17,11 @@ import { experimentsApi, workflowsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { baselinePhase } from "@/lib/phase-metrics";
 import { experimentStatusPill } from "@/lib/status-kinds";
-import { formatDurationMs, formatRelative } from "@/lib/utils";
+import { cn, formatDurationMs, formatRelative } from "@/lib/utils";
+
+/** Columns a list drops below the nav breakpoint (900px): it keeps its
+ *  identifying column and its status; the rest is one tap away. */
+const HIDE = "max-nav:hidden";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
@@ -54,21 +59,31 @@ function ExperimentsPage() {
                 <TableRow>
                   <TableHead>Experiment</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Phases</TableHead>
-                  <TableHead>Workflows</TableHead>
-                  <TableHead>Started</TableHead>
-                  <TableHead>Duration</TableHead>
-                  <TableHead>Created by</TableHead>
+                  <TableHead className={HIDE}>Phases</TableHead>
+                  <TableHead className={HIDE}>Workflows</TableHead>
+                  <TableHead className={HIDE}>Started</TableHead>
+                  <TableHead className={HIDE}>Duration</TableHead>
+                  <TableHead className={HIDE}>Created by</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="text-muted-foreground">
-                      Loading…
-                    </TableCell>
-                  </TableRow>
-                ) : null}
+                {isLoading
+                  ? [0, 1, 2].map((i) => (
+                      <TableRow key={i} aria-hidden="true">
+                        <TableCell>
+                          <Skeleton width="60%" />
+                        </TableCell>
+                        <TableCell>
+                          <Skeleton width="50%" />
+                        </TableCell>
+                        {[0, 1, 2, 3, 4].map((j) => (
+                          <TableCell key={j} className={HIDE}>
+                            <Skeleton width="40%" />
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    ))
+                  : null}
                 {isError ? (
                   <TableRow>
                     <TableCell colSpan={7} className="text-status-down">
@@ -110,7 +125,7 @@ function ExperimentsPage() {
                       <TableCell>
                         <StatusPill {...experimentStatusPill(e.status)} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell className={HIDE}>
                         <div className="flex items-center gap-1">
                           {e.phases.map((p) => (
                             <PhaseHoverCard
@@ -135,16 +150,16 @@ function ExperimentsPage() {
                           ))}
                         </div>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className={cn("font-mono text-xs", HIDE)}>
                         {workflowLabels.join(", ") || "—"}
                       </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground">
+                      <TableCell className={cn("font-mono text-xs text-muted-foreground", HIDE)}>
                         {e.started_at ? formatRelative(e.started_at) : "—"}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className={cn("font-mono text-xs", HIDE)}>
                         {durationMs ? formatDurationMs(durationMs) : "—"}
                       </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
+                      <TableCell className={cn("text-xs text-muted-foreground", HIDE)}>
                         {e.created_by ?? "—"}
                       </TableCell>
                     </TableRow>

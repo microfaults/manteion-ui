@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -20,7 +21,11 @@ import { phasesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { phaseDurationMs } from "@/lib/phase-metrics";
 import { phaseStatusPill } from "@/lib/status-kinds";
-import { formatDurationMs, formatRelative } from "@/lib/utils";
+import { cn, formatDurationMs, formatRelative } from "@/lib/utils";
+
+/** Columns a list drops below the nav breakpoint (900px): it keeps its
+ *  identifying column and its status; the rest is one tap away. */
+const HIDE = "max-nav:hidden";
 import { ACTIVE_PHASE_STATUSES, type PhaseListItem, type PhaseStatus } from "@/types/api";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -104,22 +109,35 @@ export function PhasesList() {
           <TableHeader>
             <TableRow>
               <TableHead>Phase</TableHead>
-              <TableHead>Experiment</TableHead>
+              <TableHead className={HIDE}>Experiment</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead className="text-right">Workflows</TableHead>
-              <TableHead className="text-right">Frozen</TableHead>
-              <TableHead>Started</TableHead>
-              <TableHead>Duration</TableHead>
+              <TableHead className={cn("text-right", HIDE)}>Workflows</TableHead>
+              <TableHead className={cn("text-right", HIDE)}>Frozen</TableHead>
+              <TableHead className={HIDE}>Started</TableHead>
+              <TableHead className={HIDE}>Duration</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {phases.isLoading ? (
-              <TableRow>
-                <TableCell colSpan={7} className="text-muted-foreground">
-                  Loading…
-                </TableCell>
-              </TableRow>
-            ) : null}
+            {phases.isLoading
+              ? [0, 1, 2].map((i) => (
+                  <TableRow key={i} aria-hidden="true">
+                    <TableCell>
+                      <Skeleton width="60%" />
+                    </TableCell>
+                    <TableCell className={HIDE}>
+                      <Skeleton width="50%" />
+                    </TableCell>
+                    <TableCell>
+                      <Skeleton width="50%" />
+                    </TableCell>
+                    {[0, 1, 2, 3].map((j) => (
+                      <TableCell key={j} className={HIDE}>
+                        <Skeleton width="40%" />
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))
+              : null}
             {phases.isError ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-status-down">
@@ -155,7 +173,7 @@ export function PhasesList() {
                       ) : null}
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className={HIDE}>
                     <Link
                       to="/experiments/$experimentId"
                       params={{ experimentId: p.experiment_id }}
@@ -167,16 +185,16 @@ export function PhasesList() {
                   <TableCell>
                     <StatusPill {...phaseStatusPill(p.status)} />
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs">
+                  <TableCell className={cn("text-right font-mono text-xs", HIDE)}>
                     {p.workflow_ids.length}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-xs">
+                  <TableCell className={cn("text-right font-mono text-xs", HIDE)}>
                     {p.frozen_service_count}
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground">
+                  <TableCell className={cn("font-mono text-xs text-muted-foreground", HIDE)}>
                     {p.started_at ? formatRelative(p.started_at) : "—"}
                   </TableCell>
-                  <TableCell className="font-mono text-xs">
+                  <TableCell className={cn("font-mono text-xs", HIDE)}>
                     {duration != null
                       ? `${formatDurationMs(duration)}${p.completed_at ? "" : " so far"}`
                       : "—"}

@@ -10,8 +10,11 @@ import {
 import { render } from "@testing-library/react";
 import type React from "react";
 
-export function renderWithRouter(ui: React.ReactNode, path = "/") {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+export function renderWithRouter(
+  ui: React.ReactNode,
+  path = "/",
+  qc: QueryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const rootRoute = createRootRoute({
     component: () => <QueryClientProvider client={qc}>{ui}</QueryClientProvider>,
   });
@@ -19,5 +22,5 @@ export function renderWithRouter(ui: React.ReactNode, path = "/") {
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  return { ...render(<RouterProvider router={router as never} />), router };
+  return { ...render(<RouterProvider router={router as never} />), router, qc };
 }

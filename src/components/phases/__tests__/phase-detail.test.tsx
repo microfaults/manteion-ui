@@ -17,6 +17,7 @@ vi.mock("@/lib/env", () => ({
 // The mock engine's provenance: which phases it drove and which replay recorded figures.
 const engine = vi.hoisted(() => ({ driven: new Set<string>(), recorded: new Set<string>() }));
 vi.mock("@/lib/api/mock-experiments", () => ({
+  MOCK_PHASE_STEP_MS: 8000,
   isEngineDrivenPhase: (id: string) => engine.driven.has(id),
   isRecordedPhase: (id: string) => engine.recorded.has(id),
 }));
@@ -167,7 +168,7 @@ describe("PhaseDetail", () => {
     expect(screen.getByRole("link", { name: "checkout-p99-isolation" }).getAttribute("href")).toBe(
       "/experiments/exp-1",
     );
-    expect(screen.getByText(byTextContent(/3m 24s \/ 5m · time-based/))).toBeTruthy();
+    expect(screen.getByText(byTextContent(/3 min 24 s \/ 5 min · 68% · time-based/))).toBeTruthy();
     expect((screen.getByRole("progressbar") as HTMLProgressElement).value).toBe(68);
 
     const workflows = screen.getByRole("region", { name: "Workflows" });
@@ -223,12 +224,14 @@ describe("PhaseDetail", () => {
       latency_p99_us: 24_800,
     });
     renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
-    expect(await screen.findByText("3.0k")).toBeTruthy();
+    expect(await screen.findByText("3,000")).toBeTruthy();
     expect(screen.getByText("zeus run stats · ns→µs")).toBeTruthy();
     const results = screen.getByRole("region", { name: "Results" });
     expect(await within(results).findByText(/via zeus run stats/)).toBeTruthy();
-    expect(within(results).getByText("9.00ms · 20ms")).toBeTruthy();
-    expect(within(results).getByText("1.00%")).toBeTruthy();
+    expect(within(results).getByText("9.0 ms · 20.0 ms")).toBeTruthy();
+    expect(within(results).getByText("1.0%")).toBeTruthy();
+    // The Errors tile uses the same one-decimal format.
+    expect(screen.getAllByText("1.0%")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
     const timeline = screen.getByRole("region", { name: "Run timeline" });
     expect(await within(timeline).findByText("running → completed")).toBeTruthy();
@@ -237,20 +240,25 @@ describe("PhaseDetail", () => {
   it("tags the timing line as accelerated only for a phase the mock engine drives", async () => {
     engine.driven.add("ph-iso");
     const { unmount } = renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
-    const timing = await screen.findByText(byTextContent(/3m 24s \/ 5m · time-based/));
+    const timing = await screen.findByText(byTextContent(/3 min 24 s \/ 5 min · 68% · time-based/));
     expect(within(timing).queryByText("accelerated")).toBeNull();
     unmount();
 
     env.isMock = true;
     engine.driven.clear();
     const fixture = renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
-    const fixtureTiming = await screen.findByText(byTextContent(/3m 24s \/ 5m · time-based/));
+    const fixtureTiming = await screen.findByText(
+      byTextContent(/3 min 24 s \/ 5 min · 68% · time-based/),
+    );
     expect(within(fixtureTiming).queryByText("accelerated")).toBeNull();
     fixture.unmount();
 
     engine.driven.add("ph-iso");
     renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
-    const mockTiming = await screen.findByText(byTextContent(/3m 24s \/ 5m · time-based/));
+    // An engine-driven phase ends after the 8 s step, so it is measured against that.
+    const mockTiming = await screen.findByText(
+      byTextContent(/3 min 24 s \/ 8 s · 100% · time-based/),
+    );
     const tag = within(mockTiming).getByText("accelerated");
     expect(tag.getAttribute("title")).toBe("Phases advance every 8 seconds in this simulation");
   });
@@ -289,15 +297,17 @@ describe("PhaseDetail", () => {
     });
     const results = () => screen.getByRole("region", { name: "Results" });
 
-    it("says harvested in operator builds, with the default latency format", async () => {
+    it("says harvested in operator builds, with one decimal and a spaced unit", async () => {
       engine.recorded.add("ph-iso");
       renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
       expect(await screen.findByText("817")).toBeTruthy();
       expect(screen.getAllByText("harvested")).toHaveLength(2);
       expect(screen.queryByText("recorded")).toBeNull();
       expect(screen.queryByText("synthetic")).toBeNull();
-      expect(screen.getAllByText("40ms")).toHaveLength(2);
-      expect(within(results()).getByText("7.00ms · 11ms")).toBeTruthy();
+      // The p99 tile (value and unit apart) and the results grid.
+      expect(screen.getByText("39.5")).toBeTruthy();
+      expect(within(results()).getByText("39.5 ms")).toBeTruthy();
+      expect(within(results()).getByText("7.0 ms · 10.5 ms")).toBeTruthy();
     });
 
     it("says synthetic for generated results in the mock build", async () => {
@@ -308,7 +318,7 @@ describe("PhaseDetail", () => {
       expect(screen.getAllByText("synthetic")).toHaveLength(3);
       expect(screen.queryByText("harvested")).toBeNull();
       expect(screen.queryByText("recorded")).toBeNull();
-      expect(screen.getAllByText("40ms")).toHaveLength(2);
+      expect(within(results()).getByText("39.5 ms")).toBeTruthy();
     });
 
     it("says recorded and keeps one decimal for replayed recorded results", async () => {
@@ -319,9 +329,46 @@ describe("PhaseDetail", () => {
       expect(screen.getAllByText("recorded")).toHaveLength(3);
       expect(screen.queryByText("harvested")).toBeNull();
       expect(screen.queryByText("synthetic")).toBeNull();
-      expect(screen.getAllByText("39.5ms")).toHaveLength(2);
-      expect(within(results()).getByText("7.0ms · 10.5ms")).toBeTruthy();
+      expect(screen.getByText("39.5")).toBeTruthy();
+      expect(within(results()).getByText("39.5 ms")).toBeTruthy();
+      expect(within(results()).getByText("7.0 ms · 10.5 ms")).toBeTruthy();
     });
+  });
+
+  it("keeps the name clear of the actions on a phone: the name keeps 14rem and the actions wrap", async () => {
+    renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
+    const name = await screen.findByRole("heading", {
+      level: 2,
+      name: "isolation-productcatalog",
+    });
+    const block = name.parentElement?.parentElement as HTMLElement;
+    expect(block.className).toContain("flex-[1_1_14rem]");
+    expect(name.className).toContain("[overflow-wrap:anywhere]");
+    const actions = screen.getByRole("button", { name: "Pause" }).parentElement as HTMLElement;
+    expect(actions.getAttribute("data-part")).toBe("phase-actions");
+    expect(actions.className).toContain("flex-wrap");
+  });
+
+  it("reads the workflow's rate in journeys/s, with sentence-case headers", async () => {
+    vi.mocked(phasesApi.getPhaseDetail).mockResolvedValue({
+      ...DETAIL,
+      workflows: DETAIL.workflows.map((w) => ({ ...w, rate_rps: 3 })),
+    });
+    renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
+    const workflows = await screen.findByRole("region", { name: "Workflows" });
+    expect(await within(workflows).findByText("3 journeys/s")).toBeTruthy();
+    expect(within(workflows).getByRole("columnheader", { name: "Rate" })).toBeTruthy();
+    expect(within(workflows).getByRole("columnheader", { name: "Zeus run" }).className).toContain(
+      "max-nav:hidden",
+    );
+    expect(workflows.textContent).not.toMatch(/\brps\b/);
+  });
+
+  it("shows a skeleton while the phase loads, never Loading phase…", async () => {
+    vi.mocked(phasesApi.getPhaseDetail).mockImplementation(() => new Promise(() => {}));
+    renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
+    expect(await screen.findByLabelText("Loading phase")).toBeTruthy();
+    expect(screen.queryByText(/Loading phase…/)).toBeNull();
   });
 
   it("shows a skeleton, never Loading results…, while results load", async () => {

@@ -138,7 +138,17 @@ describe("RulesPage list", () => {
     await user.type(screen.getByPlaceholderText("Search rules…"), "zzznomatch");
     expect(screen.getByText("No rules match “zzznomatch”.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
-    expect(order()).toEqual(["r1", "r2", "r3"]);
+    expect(order()).toEqual(["r2", "r1", "r3"]);
+  });
+
+  it("sorts by name by default, with no sort in the URL", async () => {
+    const { router } = renderRulesPage();
+    await screen.findByText("cart-ingress-500");
+    const th = screen.getByRole("columnheader", { name: "Rule" });
+    expect(th.getAttribute("aria-sort")).toBe("ascending");
+    expect(order()[0]).toBe("r2");
+    expect(order()).toEqual(["r2", "r1", "r3"]);
+    expect(router.state.location.search).not.toHaveProperty("sort");
   });
 
   it("sorts by rule name from the column header and keeps the order in the URL", async () => {
@@ -146,18 +156,38 @@ describe("RulesPage list", () => {
     const { router } = renderRulesPage();
     await screen.findByText("cart-ingress-500");
     const th = screen.getByRole("columnheader", { name: "Rule" });
-    await user.click(within(th).getByRole("button", { name: "Rule" }));
-    expect(order()).toEqual(["r2", "r1", "r3"]);
-    expect(th.getAttribute("aria-sort")).toBe("ascending");
-    expect(router.state.location.search).toMatchObject({ sort: "name", dir: "asc" });
+    // Default ascending → descending → back to the default (no params).
     await user.click(within(th).getByRole("button", { name: "Rule" }));
     expect(order()).toEqual(["r3", "r1", "r2"]);
     expect(th.getAttribute("aria-sort")).toBe("descending");
     expect(router.state.location.search).toMatchObject({ sort: "name", dir: "desc" });
     await user.click(within(th).getByRole("button", { name: "Rule" }));
-    expect(order()).toEqual(["r1", "r2", "r3"]);
-    expect(th.getAttribute("aria-sort")).toBe("none");
+    expect(order()).toEqual(["r2", "r1", "r3"]);
+    expect(th.getAttribute("aria-sort")).toBe("ascending");
     expect(router.state.location.search).not.toHaveProperty("sort");
+    expect(router.state.location.search).not.toHaveProperty("dir");
+  });
+
+  it("shows only the rule and its switch below 900px", async () => {
+    renderRulesPage();
+    await screen.findByText("cart-ingress-500");
+    for (const name of ["Service", "Target", "Match priority"]) {
+      expect(screen.getByRole("columnheader", { name }).className).toContain("max-nav:hidden");
+    }
+    for (const name of ["Rule", "Status"]) {
+      expect(screen.getByRole("columnheader", { name }).className).not.toContain("max-nav:hidden");
+    }
+    // Narrow, the rule cell's second line carries the service instead.
+    const narrow = within(rowOf("cart-ingress-500")).getAllByText("cartservice");
+    expect(narrow.some((el) => el.className.includes("nav:hidden"))).toBe(true);
+  });
+
+  it("shows a form skeleton, never a bare Loading…, while a rule loads", async () => {
+    vi.mocked(rulesApi.getRule).mockImplementation(() => new Promise(() => {}));
+    renderRulesPage("/?selected=r2");
+    const panel = await screen.findByRole("region", { name: "Details" });
+    expect(within(panel).getByTestId("rule-form-skeleton")).toBeTruthy();
+    expect(within(panel).queryByText(/Loading/)).toBeNull();
   });
 
   it("filters by service from the toolbar, keeps the filter in the URL and counts what is shown", async () => {
@@ -188,9 +218,14 @@ describe("RulesPage list", () => {
   it("ignores sort and filter values it does not know", async () => {
     renderRulesPage("/?sort=priority&dir=sideways&service=");
     await screen.findByText("cart-ingress-500");
-    expect(order()).toEqual(["r1", "r2", "r3"]);
+    // Unknown values fall back to the default: name ascending, every service.
+    expect(order()).toEqual(["r2", "r1", "r3"]);
     expect(screen.getByText("3 rules")).toBeTruthy();
+    expect(screen.getByRole("columnheader", { name: "Rule" }).getAttribute("aria-sort")).toBe(
+      "ascending",
+    );
     for (const th of screen.getAllByRole("columnheader")) {
+      if (th.textContent === "Rule") continue;
       const sort = th.getAttribute("aria-sort");
       if (sort !== null) expect(sort).toBe("none");
     }
@@ -231,7 +266,7 @@ describe("RulesPage list", () => {
     await user.click(screen.getByRole("button", { name: "Clear filters" }));
     expect((search as HTMLInputElement).value).toBe("");
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty("service"));
-    expect(order()).toEqual(["r1", "r2", "r3"]);
+    expect(order()).toEqual(["r2", "r1", "r3"]);
   });
 
   it("offers New rule when there are no rules", async () => {

@@ -1,10 +1,12 @@
-import { ListDetail } from "@/components/layout/list-detail";
+import { DetailPanel, ListDetail } from "@/components/layout/list-detail";
 import { PageHeader } from "@/components/layout/topbar";
 import { CacheBoxBadge } from "@/components/services/service-badges";
 import { ServiceDetailPanel } from "@/components/services/service-detail-panel";
 import { groupRow, instanceRow, listHeader } from "@/components/services/services-page.styles";
 import { StatusDot } from "@/components/status-dot";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -21,6 +23,8 @@ import { ChevronDown, ChevronRight, Search } from "lucide-react";
 import { Fragment, type KeyboardEvent, useMemo, useState } from "react";
 
 type Status = SDKInstance["status"];
+
+const SKELETON_ROWS = [70, 55, 65, 50];
 
 function dotStatus(s: Status) {
   if (s === "alive") return "healthy" as const;
@@ -129,23 +133,34 @@ export function ServicesPage() {
 
             <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
               <div className="h-full overflow-y-auto">
-                <Table>
+                <Table aria-busy={isLoading || undefined}>
                   <TableHeader>
                     <TableRow>
                       <TableHead>Instance ID</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Version</TableHead>
-                      <TableHead>Last poll</TableHead>
+                      <TableHead className="max-nav:hidden">Version</TableHead>
+                      <TableHead className="max-nav:hidden">Last poll</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {isLoading && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="text-muted-foreground">
-                          Loading…
-                        </TableCell>
-                      </TableRow>
-                    )}
+                    {isLoading &&
+                      SKELETON_ROWS.map((w, i) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows never reorder
+                        <TableRow key={i} aria-hidden="true">
+                          <TableCell>
+                            <Skeleton width={`${w}%`} />
+                          </TableCell>
+                          <TableCell>
+                            <Skeleton width="50%" />
+                          </TableCell>
+                          <TableCell className="max-nav:hidden">
+                            <Skeleton width="40%" />
+                          </TableCell>
+                          <TableCell className="max-nav:hidden">
+                            <Skeleton width="60%" />
+                          </TableCell>
+                        </TableRow>
+                      ))}
                     {isError && (
                       <TableRow>
                         <TableCell colSpan={4} className="text-muted-foreground">
@@ -211,10 +226,10 @@ export function ServicesPage() {
                                     )}
                                   </div>
                                 </TableCell>
-                                <TableCell className="font-mono text-xs">
+                                <TableCell className="font-mono text-xs max-nav:hidden">
                                   {i.version ?? "—"}
                                 </TableCell>
-                                <TableCell className="font-mono text-xs text-muted-foreground">
+                                <TableCell className="font-mono text-xs text-muted-foreground max-nav:hidden">
                                   {i.last_poll_at ?? "—"}
                                 </TableCell>
                               </TableRow>
@@ -229,13 +244,35 @@ export function ServicesPage() {
           </div>
         }
         panel={
-          selectedId !== null ? (
+          selectedId === null ? null : isLoading ? (
+            <DetailPanel title={selectedId} back="Services" onClose={closePanel}>
+              <div aria-busy="true" className="grid gap-3 p-5">
+                <Skeleton width="60%" height={14} />
+                <Skeleton width="40%" />
+                <Skeleton width="80%" />
+                <Skeleton width="70%" />
+              </div>
+            </DetailPanel>
+          ) : !isError && !selectedInstance ? (
+            // A shared link to an instance that no longer exists (or never
+            // did): say so and offer a way out, as Rules and Faults do.
+            <DetailPanel title="Instance not found" back="Services" onClose={closePanel}>
+              <div className="flex flex-col items-center gap-3 py-8 text-center">
+                <p className="text-xs text-muted-foreground">
+                  No instance exists for id <code className="font-mono">{selectedId}</code>.
+                </p>
+                <Button variant="outline" size="sm" onClick={() => select(null, { replace: true })}>
+                  Clear selection
+                </Button>
+              </div>
+            </DetailPanel>
+          ) : (
             <ServiceDetailPanel
               instanceId={selectedId}
               fallbackService={selectedInstance?.service}
               onClose={closePanel}
             />
-          ) : null
+          )
         }
       />
     </>

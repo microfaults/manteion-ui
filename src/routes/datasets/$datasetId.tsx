@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { datasetsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
-import { cn, formatBytes, formatRelative, formatTtl, pluralize } from "@/lib/utils";
+import { formatBytes, formatRelative, formatTtl, pluralize } from "@/lib/utils";
 import type { Dataset } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -316,7 +316,6 @@ function UploadButton({ datasetId }: { datasetId: string }) {
         size="sm"
         onClick={() => inputRef.current?.click()}
         disabled={upload.isPending}
-        className={cn(upload.isPending && "opacity-70")}
       >
         <Upload className="size-4" />
         {upload.isPending ? "Uploading…" : "Upload NDJSON"}

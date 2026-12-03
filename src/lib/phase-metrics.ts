@@ -95,11 +95,13 @@ export function phaseDurationMs(
   return Math.max(0, end - start);
 }
 
-/** "+25% vs baseline" / "-25% vs baseline"; "" when there is no baseline. */
+/** "+25% vs baseline" / "−25% vs baseline" (a true minus, U+2212); "" when
+ *  there is no baseline. */
 export function pctDelta(baseline: number, current: number): string {
   if (!baseline) return "";
-  const pct = ((current - baseline) / baseline) * 100;
-  return `${pct >= 0 ? "+" : ""}${pct.toFixed(0)}% vs baseline`;
+  const pct = Math.round(((current - baseline) / baseline) * 100);
+  const sign = pct > 0 ? "+" : pct < 0 ? "\u2212" : "";
+  return `${sign}${Math.abs(pct)}% vs baseline`;
 }
 
 /** The phase to diff against: the one named `baseline`, else the first by
@@ -131,7 +133,9 @@ export interface PhaseProgress {
 }
 
 /** Time-based progress for an in-flight phase (zeus reports no mid-run
- *  numbers, so wall-clock against the planned duration is the only signal). */
+ *  numbers, so wall-clock against the planned duration is the only signal).
+ *  `plannedOverrideMs` replaces the plan's length, for a phase that is known
+ *  to end on another schedule (the mock engine's fixed step). */
 export function phaseProgress(
   phase: {
     started_at?: string | null;
@@ -139,10 +143,11 @@ export function phaseProgress(
     workflows: readonly { duration_sec?: number }[];
   },
   now: number = Date.now(),
+  plannedOverrideMs?: number,
 ): PhaseProgress | null {
   const elapsedMs = phaseDurationMs(phase, now);
   if (elapsedMs == null) return null;
-  const plannedMs = plannedPhaseMs(phase);
+  const plannedMs = plannedOverrideMs ?? plannedPhaseMs(phase);
   return {
     elapsedMs,
     plannedMs,
@@ -161,4 +166,14 @@ export function phaseDatasetIds(phase: {
   for (const w of phase.workflows)
     if (w.dataset_id && !out.includes(w.dataset_id)) out.push(w.dataset_id);
   return out;
+}
+
+/** A workflow's configured rate in words. A k6 workflow's `rate_rps` is an
+ *  arrival rate of journeys (iterations) per second, each of which makes
+ *  several requests: "3 journeys/s". A vegeta attack (`target_url` set) fires
+ *  single requests: "50 req/s". Empty when no rate is set. */
+export function workflowRateLabel(w: { rate_rps?: number; target_url?: string }): string {
+  if (!w.rate_rps) return "";
+  const n = w.rate_rps.toLocaleString("en-US");
+  return w.target_url ? `${n} req/s` : `${n} journeys/s`;
 }

@@ -1,9 +1,10 @@
+import { displayProgress } from "@/components/experiments/accelerated-tag";
 import { MetricsGrid } from "@/components/experiments/phase-row-results";
 import { StatusPill } from "@/components/status-pill";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
 import { TextLink } from "@/components/ui/link";
 import { experimentsApi } from "@/lib/api";
-import { type PhaseMetrics, phaseProgress } from "@/lib/phase-metrics";
+import type { PhaseMetrics } from "@/lib/phase-metrics";
 import { phaseStatusPill } from "@/lib/status-kinds";
 import { useFinalRefetch } from "@/lib/use-final-refetch";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
@@ -108,7 +109,7 @@ export function PhaseSummaryContent({
   metrics?: PhaseMetrics;
   baselineP99Us?: number;
 }) {
-  const progress = summary ? phaseProgress(summary) : null;
+  const progress = summary ? displayProgress(summary) : null;
   const inFlight = ACTIVE_PHASE_STATUSES.has(status);
 
   return (

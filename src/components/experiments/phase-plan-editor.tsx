@@ -255,8 +255,8 @@ function PhaseCard({
         <div className="grid grid-cols-[1fr_5rem_6rem_6rem_10rem_2rem] items-center gap-2 text-xs">
           <span className={SECTION}>Workflow</span>
           <span className={SECTION}>VUs</span>
-          <span className={SECTION}>rate rps</span>
-          <span className={SECTION}>duration s</span>
+          <span className={SECTION}>Journeys/s</span>
+          <span className={SECTION}>Duration (s)</span>
           <span className={SECTION}>Dataset</span>
           <span />
           {phase.workflows.map((row) => (
@@ -441,7 +441,7 @@ function WorkflowRow({
         mono
         type="number"
         min={0}
-        aria-label="rate rps"
+        aria-label="Rate, journeys per second"
         size="sm"
         placeholder="—"
         value={row.rate_rps ?? ""}
@@ -453,7 +453,7 @@ function WorkflowRow({
         mono
         type="number"
         min={1}
-        aria-label="duration s"
+        aria-label="Duration (s)"
         size="sm"
         value={row.duration_sec}
         onChange={(e) => onChange({ duration_sec: num(e.target.value) })}

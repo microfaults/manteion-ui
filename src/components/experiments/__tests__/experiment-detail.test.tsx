@@ -4,11 +4,11 @@ import {
   SAMPLE_RECORDED_RESULTS,
   mockExperiments,
 } from "@/lib/api/mock-fixtures";
+import { renderWithRouter } from "@/test-utils/render-with-router";
 import { byTextContent } from "@/test-utils/text";
 import type { Experiment, PhaseResults } from "@/types/api";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import type React from "react";
+import { QueryClient } from "@tanstack/react-query";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ isMock: false }));
@@ -21,6 +21,7 @@ vi.mock("@/lib/env", () => ({
 // The mock engine's provenance: which phases replayed the recorded figures.
 const engine = vi.hoisted(() => ({ recorded: new Set<string>() }));
 vi.mock("@/lib/api/mock-experiments", () => ({
+  MOCK_PHASE_STEP_MS: 8000,
   isEngineDrivenPhase: () => false,
   isRecordedPhase: (id: string) => engine.recorded.has(id),
 }));
@@ -50,8 +51,16 @@ vi.mock("@/lib/api", () => ({
   zeusRunsApi: { getRun: vi.fn(), getRunStats: vi.fn() },
   rulesApi: { listRules: vi.fn() },
   workflowsApi: { listWorkflows: vi.fn() },
+  faultsApi: { getFaultSpec: vi.fn() },
 }));
-import { experimentsApi, phasesApi, rulesApi, workflowsApi, zeusRunsApi } from "@/lib/api";
+import {
+  experimentsApi,
+  faultsApi,
+  phasesApi,
+  rulesApi,
+  workflowsApi,
+  zeusRunsApi,
+} from "@/lib/api";
 
 const EXPERIMENT: Experiment = {
   id: "exp-1",
@@ -88,9 +97,9 @@ const EXPERIMENT: Experiment = {
   ],
 };
 
-function wrap(ui: React.ReactNode) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
+/** The stat tile labelled `label`. */
+function tile(label: string): HTMLElement {
+  return screen.getAllByText(label)[0]?.closest(".rounded-lg") as HTMLElement;
 }
 
 describe("ExperimentDetail", () => {
@@ -148,23 +157,25 @@ describe("ExperimentDetail", () => {
   });
 
   it("renders the header, rollup stat cards and the Phases tab with live rows wired to the flat phase actions", async () => {
-    render(
-      wrap(
-        <ExperimentDetail
-          experimentId="exp-1"
-          onDeleted={() => {}}
-          now={Date.parse("2026-06-01T00:08:00Z")}
-        />,
-      ),
+    renderWithRouter(
+      <ExperimentDetail
+        experimentId="exp-1"
+        onDeleted={() => {}}
+        now={Date.parse("2026-06-01T00:08:00Z")}
+      />,
     );
     expect(
       await screen.findByRole("heading", { level: 2, name: "checkout-p99-isolation" }),
     ).toBeTruthy();
-    expect(screen.getByText("Running")).toBeTruthy();
-    expect(await screen.findByText("43.4k")).toBeTruthy();
+    // The id is the page's h1; the status sits beside it in the header.
+    expect(
+      screen.getByRole("heading", { level: 1, name: "exp-1" }).closest("header")?.textContent,
+    ).toContain("Running");
+    expect(await screen.findByText("43,400")).toBeTruthy();
     expect(screen.getByText("0.21%")).toBeTruthy();
-    expect(screen.getByText("61ms")).toBeTruthy();
-    expect(screen.getByText(/baseline · 1 phase measured/)).toBeTruthy();
+    const worst = tile("Worst p99");
+    expect(worst.textContent).toContain("61.2ms");
+    expect(worst.textContent).toContain("baseline");
     expect(experimentsApi.getExperiment).toHaveBeenCalledWith("exp-1");
 
     // Radix tabs activate on mousedown, not click.
@@ -186,7 +197,7 @@ describe("ExperimentDetail", () => {
       ...(await experimentsApi.getExperimentResults("exp-1")),
       computed_at: justNow,
     });
-    render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));
+    renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />);
     expect(await screen.findByText(byTextContent(/started just now/))).toBeTruthy();
     const computed = await screen.findByText("Computed");
     expect(computed.nextElementSibling?.textContent).toBe("just now");
@@ -201,7 +212,7 @@ describe("ExperimentDetail", () => {
       created_at: created,
       started_at: "",
     });
-    render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));
+    renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />);
     expect(await screen.findByText(byTextContent(/created just now/))).toBeTruthy();
     expect(screen.queryByText(byTextContent(/started /))).toBeNull();
     expect(screen.queryByText(byTextContent(/created —/))).toBeNull();
@@ -209,8 +220,8 @@ describe("ExperimentDetail", () => {
 
   describe("the Requests card's source", () => {
     const renderDetail = async () => {
-      render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));
-      expect(await screen.findByText("43.4k")).toBeTruthy();
+      renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />);
+      expect(await screen.findByText("43,400")).toBeTruthy();
     };
 
     it("says harvested so far in operator builds", async () => {
@@ -287,24 +298,19 @@ describe("ExperimentDetail", () => {
     }));
 
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
-      <QueryClientProvider client={qc}>
-        <ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />
-      </QueryClientProvider>,
-    );
-    expect(await screen.findByText("1.7k")).toBeTruthy();
-    expect(screen.getByText(/2 phases measured/)).toBeTruthy();
+    renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />, "/", qc);
+    expect(await screen.findByText("1,676")).toBeTruthy();
     const calls = vi.mocked(experimentsApi.getExperimentResults).mock.calls.length;
 
     // The experiment's own poll sees it finish with all three phases terminal.
     state.done = true;
     await qc.invalidateQueries({ queryKey: ["experiment", "exp-1"] });
 
-    expect(await screen.findByText("2.5k")).toBeTruthy();
+    expect(await screen.findByText("2,495")).toBeTruthy();
     expect(vi.mocked(experimentsApi.getExperimentResults).mock.calls.length).toBeGreaterThan(calls);
-    expect(screen.getByText(/3 phases measured/)).toBeTruthy();
-    expect(screen.getByText(/· plain-end$/)).toBeTruthy();
-    expect(screen.queryByText("1.7k")).toBeNull();
+    expect(screen.getByText(byTextContent(/^14\.6 ms · plain-end$/))).toBeTruthy();
+    expect(screen.getByText(byTextContent(/^0 of 2,495$/))).toBeTruthy();
+    expect(screen.queryByText("1,676")).toBeNull();
   });
 
   describe("the Observability tab", () => {
@@ -358,7 +364,7 @@ describe("ExperimentDetail", () => {
       vi.mocked(experimentsApi.getPhaseResults).mockImplementation(async (_e, id) =>
         recordedResults(id),
       );
-      render(wrap(<ExperimentDetail experimentId={exp.id} onDeleted={() => {}} />));
+      renderWithRouter(<ExperimentDetail experimentId={exp.id} onDeleted={() => {}} />);
       await screen.findByRole("heading", { level: 2, name: exp.name });
       fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
     };
@@ -472,7 +478,7 @@ describe("ExperimentDetail", () => {
       env.isMock = true;
       vi.mocked(experimentsApi.getExperiment).mockResolvedValue(SAMPLE);
       vi.mocked(experimentsApi.getPhaseResults).mockImplementation(() => new Promise(() => {}));
-      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      renderWithRouter(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />);
       await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
       fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
       const section = await screen.findByRole("region", { name: "Observability" });
@@ -485,7 +491,7 @@ describe("ExperimentDetail", () => {
       vi.stubEnv("VITE_GRAFANA_URL", "");
       vi.mocked(experimentsApi.getExperiment).mockResolvedValue(SAMPLE);
       vi.mocked(experimentsApi.getPhaseResults).mockRejectedValue(new Error("network down"));
-      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      renderWithRouter(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />);
       await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
       fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
       const section = await screen.findByRole("region", { name: "Observability" });
@@ -502,7 +508,7 @@ describe("ExperimentDetail", () => {
         if (id === failing) throw new Error("network down");
         return recordedResults(id);
       });
-      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      renderWithRouter(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />);
       await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
       fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
       const section = await screen.findByRole("region", { name: "Observability" });
@@ -522,7 +528,7 @@ describe("ExperimentDetail", () => {
         service_latency: [],
         service_cache: [],
       });
-      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      renderWithRouter(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />);
       await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
       fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
       const section = await screen.findByRole("region", { name: "Observability" });
@@ -551,7 +557,7 @@ describe("ExperimentDetail", () => {
           })),
         };
       });
-      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      renderWithRouter(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />);
       await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
       fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
       const section = await screen.findByRole("region", { name: "Observability" });
@@ -563,6 +569,194 @@ describe("ExperimentDetail", () => {
       expect(within(errorCard).getByText("No measured value")).toBeTruthy();
       expect(within(errorCard).getByText("No finished phase reported this.")).toBeTruthy();
       expect(within(errorCard).queryByRole("img")).toBeNull();
+    });
+  });
+
+  it("puts the tabs in the page header's tab band, with labelled panels", async () => {
+    renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />);
+    const list = await screen.findByRole("tablist", { name: "Experiment views" });
+    // The band sits right after the header, outside the scrolling body.
+    const h1 = screen.getByRole("heading", { level: 1, name: "exp-1" });
+    expect(h1.closest("header")?.nextElementSibling?.contains(list)).toBe(true);
+    const overview = screen.getByRole("tab", { name: "Overview" });
+    expect(overview.getAttribute("aria-selected")).toBe("true");
+    const panel = await screen.findByRole("tabpanel");
+    expect(panel.getAttribute("aria-labelledby")).toBe(overview.id);
+    overview.focus();
+    fireEvent.keyDown(overview, { key: "ArrowRight" });
+    const phases = screen.getByRole("tab", { name: "Phases" });
+    await vi.waitFor(() => expect(phases.getAttribute("aria-selected")).toBe("true"));
+  });
+
+  it("prints the error rate with the chart's one percent format", async () => {
+    vi.mocked(experimentsApi.getExperimentResults).mockResolvedValue({
+      ...(await experimentsApi.getExperimentResults("exp-1")),
+      overall_error_rate: 0.0143,
+    });
+    renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />);
+    expect(await screen.findByText("1.4%")).toBeTruthy();
+    expect(screen.queryByText("1.43%")).toBeNull();
+  });
+
+  it("shows no sample panel in operator builds", async () => {
+    const template = mockExperiments.find((e) => e.id === SAMPLE_EXPERIMENT_ID) as Experiment;
+    vi.mocked(experimentsApi.getExperiment).mockResolvedValue(template);
+    renderWithRouter(<ExperimentDetail experimentId={template.id} onDeleted={() => {}} />);
+    await screen.findByRole("heading", { level: 2, name: template.name });
+    expect(screen.queryByTestId("sample-run-panel")).toBeNull();
+    expect(screen.queryByRole("img", { name: /^Browse p95/ })).toBeNull();
+  });
+
+  describe("the sample run's Overview (mock build)", () => {
+    const template = mockExperiments.find((e) => e.id === SAMPLE_EXPERIMENT_ID) as Experiment;
+    const DONE: Experiment = {
+      ...template,
+      status: "completed",
+      started_at: "2026-06-01T00:00:00Z",
+      completed_at: "2026-06-01T00:00:24Z",
+      phases: template.phases.map((p, i) => ({
+        ...p,
+        status: "completed",
+        started_at: new Date(Date.parse("2026-06-01T00:00:00Z") + i * 8000).toISOString(),
+        completed_at: new Date(Date.parse("2026-06-01T00:00:08Z") + i * 8000).toISOString(),
+      })),
+    };
+    const SAMPLE_RULE = {
+      id: "rule-014",
+      name: "catalog-latency-50ms",
+      service: "productcatalogservice",
+      enabled: true,
+      priority: 50,
+      mode: "inline" as const,
+      action: { type: "fault_spec" as const, fault_spec_id: "spec-inline-latency-50ms" },
+      created_at: "2026-06-01T00:00:00Z",
+      updated_at: "2026-06-01T00:00:00Z",
+    };
+    const stored = (phaseId: string): PhaseResults => {
+      const phase = DONE.phases.find((p) => p.id === phaseId);
+      const rec = SAMPLE_RECORDED_RESULTS[phase?.name ?? ""];
+      if (!phase || !rec) throw new Error(phaseId);
+      return {
+        workflow_results: [
+          {
+            phase_id: phaseId,
+            workflow_id: "wf-browse-catalog",
+            request_count: rec.request_count,
+            error_count: 0,
+            error_rate: rec.error_rate,
+            throughput_rps: rec.request_count / 120,
+            latency_p50_us: Math.round(rec.p50_ms * 1000),
+            latency_p95_us: Math.round(rec.p95_ms * 1000),
+            latency_p99_us: Math.round(rec.p99_ms * 1000),
+            computed_at: "2026-06-01T00:00:24Z",
+          },
+        ],
+        service_latency: [],
+        service_cache: [],
+      };
+    };
+    const total = Object.values(SAMPLE_RECORDED_RESULTS).reduce((n, r) => n + r.request_count, 0);
+
+    beforeEach(() => {
+      env.isMock = true;
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue(DONE);
+      vi.mocked(experimentsApi.getPhaseResults).mockImplementation(async (_e, id) => stored(id));
+      vi.mocked(experimentsApi.getExperimentResults).mockResolvedValue({
+        experiment_id: DONE.id,
+        available: true,
+        phase_count: 3,
+        completed_phase_count: 3,
+        total_request_count: total,
+        total_error_count: 0,
+        overall_error_rate: 0,
+        worst_p99_us: 366_300,
+        worst_p99_phase_id: "ph-sample-latency",
+        best_p99_us: 14_600,
+        best_p99_phase_id: "ph-sample-plain-end",
+        computed_at: "2026-06-01T00:00:24Z",
+      });
+      vi.mocked(rulesApi.listRules).mockResolvedValue([SAMPLE_RULE]);
+      vi.mocked(faultsApi.getFaultSpec).mockResolvedValue({
+        id: "spec-inline-latency-50ms",
+        name: "latency 50ms",
+        category: "inline",
+        fault_type: "latency",
+        params: { delay: "50ms" },
+        created_at: "2026-04-01T10:00:00Z",
+      } as never);
+    });
+
+    const renderSample = async () => {
+      renderWithRouter(<ExperimentDetail experimentId={DONE.id} onDeleted={() => {}} />);
+      await screen.findByRole("heading", { level: 2, name: DONE.name });
+    };
+
+    it("shows the recorded browse p95 per phase first once the sample completes", async () => {
+      for (const p of DONE.phases) engine.recorded.add(p.id);
+      await renderSample();
+      const chart = await screen.findByRole("img", { name: /^Browse p95/ });
+      await vi.waitFor(() => {
+        for (const p of DONE.phases) {
+          const ms = SAMPLE_RECORDED_RESULTS[p.name]?.p95_ms.toFixed(1);
+          expect(chart.getAttribute("aria-label")).toContain(`${ms} ms`);
+        }
+      });
+      expect(screen.getByText("Recorded on 2026-08-25")).toBeTruthy();
+      expect(screen.getByText("3 × 120 s, replayed fast")).toBeTruthy();
+      // First on the page: before the summary heading and the tiles.
+      const requests = tile("Requests");
+      expect(
+        chart.compareDocumentPosition(requests) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const name = screen.getByRole("heading", { level: 2, name: DONE.name });
+      expect(chart.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("says the run is a fast replay of the recorded 3 × 120 s run, and counts requests exactly", async () => {
+      for (const p of DONE.phases) engine.recorded.add(p.id);
+      await renderSample();
+      const note = await screen.findByText(/^Replay of a run recorded on 2026-08-25/);
+      expect(note.textContent).toContain("3 × 120 s of browse load at 3 journeys/s");
+      expect(note.textContent).toContain("played back fast, 8 s per phase here");
+      await vi.waitFor(() => expect(note.textContent).toContain("2,495 in all"));
+      expect(tile("Requests").textContent).toContain("2,495");
+      expect(screen.getByText(byTextContent(/^0 of 2,495$/))).toBeTruthy();
+      expect(document.body.textContent).not.toMatch(/2\.5k/);
+    });
+
+    it("summarises what the visitor saw, with next steps", async () => {
+      for (const p of DONE.phases) engine.recorded.add(p.id);
+      await renderSample();
+      const heading = await screen.findByRole("heading", { name: "What you just saw" });
+      const card = heading.closest(".rounded-lg") as HTMLElement;
+      await vi.waitFor(() => expect(card.textContent).toContain("adding 50 ms"));
+      expect(card.textContent).toContain("10.5 ms");
+      expect(card.textContent).toContain("364.9 ms");
+      expect(card.textContent).toContain("8.4 ms");
+      expect(card.textContent).toContain("+354.4 ms");
+      expect(card.textContent).toContain("productcatalogservice");
+      const hrefs = within(card)
+        .getAllByRole("link")
+        .map((a) => a.getAttribute("href"));
+      expect(hrefs).toEqual([
+        "/#measured",
+        "/rules?selected=rule-014",
+        "/faults?selected=spec-inline-latency-50ms",
+        "/phases/ph-sample-plain",
+        "/phases/ph-sample-latency",
+        "/phases/ph-sample-plain-end",
+      ]);
+    });
+
+    it("labels a modified sample simulated and shows no summary", async () => {
+      await renderSample();
+      const chart = await screen.findByRole("img", { name: /^Browse p95/ });
+      const panel = chart.closest("[data-testid=sample-run-panel]") as HTMLElement;
+      expect(within(panel).getByText("Simulated")).toBeTruthy();
+      expect(screen.queryByText(/Recorded on/)).toBeNull();
+      expect(screen.queryByRole("heading", { name: "What you just saw" })).toBeNull();
+      // The replay note stays, without the request clause it cannot vouch for.
+      expect(screen.getByText(/^Replay of a run recorded on/).textContent).not.toContain("in all");
     });
   });
 });

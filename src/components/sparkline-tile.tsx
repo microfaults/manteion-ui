@@ -71,10 +71,24 @@ export function SparklineTile({
       ) : (
         <Sparkline data={data} series={series} />
       )}
-      <div className="flex min-h-4 flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground">
-        {!loading && !empty && delta ? <StatDelta delta={delta} fallbackTone="neutral" /> : null}
-        {!loading && empty ? <span>No data for this range</span> : null}
-        {!loading && footer ? <span>{footer}</span> : null}
+      <div className="flex min-h-4 flex-nowrap items-center gap-x-2 text-small text-muted-foreground">
+        {!loading && !empty && delta ? (
+          <span className="shrink-0">
+            <StatDelta delta={delta} fallbackTone="neutral" />
+          </span>
+        ) : null}
+        {!loading && empty ? (
+          <span className="min-w-0 truncate">No data for this range</span>
+        ) : null}
+        {!loading && footer ? (
+          <span
+            data-part="footer"
+            className="min-w-0 truncate"
+            title={typeof footer === "string" ? footer : undefined}
+          >
+            {footer}
+          </span>
+        ) : null}
       </div>
     </Card>
   );

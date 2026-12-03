@@ -68,17 +68,22 @@ export function RulesPage() {
       render: (r) => (
         <>
           <div className="font-mono text-mono-value font-medium text-mono">{r.name}</div>
-          <div className="text-small text-muted-foreground">{ruleSubtitle(r, specsById)}</div>
+          <div className="text-small text-muted-foreground max-nav:hidden">
+            {ruleSubtitle(r, specsById)}
+          </div>
+          {/* Narrow, the Service column is hidden: its value takes this line. */}
+          <div className="font-mono text-small text-muted-foreground nav:hidden">{r.service}</div>
         </>
       ),
     },
-    { key: "service", header: "Service", mono: true },
+    { key: "service", header: "Service", mono: true, hideBelow: "nav" },
     {
       key: "target",
       header: "Target",
+      hideBelow: "nav",
       render: (r) => <TargetBadge target={deriveTarget(r, specsById)} />,
     },
-    { key: "priority", header: "Match priority", numeric: true, mono: true },
+    { key: "priority", header: "Match priority", numeric: true, mono: true, hideBelow: "nav" },
     {
       key: "enabled",
       header: "Status",

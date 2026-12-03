@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
-import type { Plugin } from "vite";
-import { defineConfig } from "vite";
+import type { HtmlTagDescriptor, Plugin } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import path from "node:path";
@@ -45,10 +45,60 @@ function prometheusDevLanding(): Plugin {
   };
 }
 
+const SOCIAL_TITLE = "Manteion: fault-injection experiments for microservices";
+// The landing hero's lead, verbatim.
+const SOCIAL_DESCRIPTION =
+  "Manteion is the control plane of faults-lab. It injects a fault into one service of a running microservice application, keeps identical load arriving, and compares what each phase measured.";
+const SOCIAL_IMAGE_ALT =
+  "The Manteion landing page: Change one thing. Hold the traffic. Measure what moved.";
+
+/** Open Graph and Twitter card tags for the public demo. Only a mock build
+ *  that knows its own address (`VITE_SITE_URL`) gets them: the tags need
+ *  absolute URLs, and an operator build has no public page to preview. The
+ *  image is `public/og-image.png`, a 1200 × 630 capture of the landing page. */
+export function socialMeta(env: Record<string, string>): Plugin {
+  return {
+    name: "social-meta",
+    transformIndexHtml() {
+      const site = env.VITE_SITE_URL?.replace(/\/+$/, "");
+      if (env.VITE_USE_MOCK !== "true" || !site) return [];
+      const property = (p: string, content: string): HtmlTagDescriptor => ({
+        tag: "meta",
+        attrs: { property: p, content },
+        injectTo: "head",
+      });
+      const name = (n: string, content: string): HtmlTagDescriptor => ({
+        tag: "meta",
+        attrs: { name: n, content },
+        injectTo: "head",
+      });
+      const image = `${site}/og-image.png`;
+      return [
+        property("og:type", "website"),
+        property("og:site_name", "Manteion"),
+        property("og:title", SOCIAL_TITLE),
+        property("og:description", SOCIAL_DESCRIPTION),
+        property("og:url", `${site}/`),
+        property("og:image", image),
+        property("og:image:width", "1200"),
+        property("og:image:height", "630"),
+        property("og:image:type", "image/png"),
+        property("og:image:alt", SOCIAL_IMAGE_ALT),
+        name("twitter:card", "summary_large_image"),
+        name("twitter:title", SOCIAL_TITLE),
+        name("twitter:description", SOCIAL_DESCRIPTION),
+        name("twitter:image", image),
+        name("twitter:image:alt", SOCIAL_IMAGE_ALT),
+      ];
+    },
+  };
+}
+
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     prometheusDevLanding(),
+    socialMeta(loadEnv(mode, process.cwd(), "VITE_")),
     TanStackRouterVite({
       routesDirectory: "./src/routes",
       generatedRouteTree: "./src/routeTree.gen.ts",
@@ -109,4 +159,4 @@ export default defineConfig({
     // directory so `vitest run` in any working tree is reliable.
     exclude: ["**/node_modules/**", "**/dist/**", "**/.claude/**"],
   },
-});
+}));

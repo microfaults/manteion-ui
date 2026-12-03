@@ -1,19 +1,17 @@
+import { ServiceRow } from "@/components/experiments/service-row";
 import { PageHeader } from "@/components/layout/topbar";
 import { GrafanaButton } from "@/components/observability/grafana-button";
 import { MetricRangeSelector } from "@/components/observability/metric-range-selector";
 import { PrometheusErrorBanner } from "@/components/observability/prometheus-error-banner";
 import { SparklineTile } from "@/components/sparkline-tile";
 import { StatCard } from "@/components/stat-card";
-import { StatusDot } from "@/components/status-dot";
+import { StatusPill } from "@/components/status-pill";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Link as RouterLink } from "@/components/ui/link";
+import { Skeleton } from "@/components/ui/skeleton";
 import { experimentsApi, faultsApi, rulesApi, servicesApi } from "@/lib/api";
 import { ApiError } from "@/lib/api/client";
 import { IS_MOCK } from "@/lib/env";
@@ -28,10 +26,22 @@ import {
 import { specLookup } from "@/lib/rule-target";
 import { type ServiceHealth, summarizeServiceHealth } from "@/lib/service-health";
 import { buildServicesPanelRows, formatVersion } from "@/lib/service-panel";
-import { formatDurationMs, formatLatencyMs, formatPercent, formatRelative } from "@/lib/utils";
-import { ACTIVE_PHASE_STATUSES, type ExperimentStatus, TERMINAL_PHASE_STATUSES } from "@/types/api";
+import { experimentStatusPill } from "@/lib/status-kinds";
+import {
+  formatDurationMs,
+  formatLatencyMs,
+  formatPercent,
+  formatRelative,
+  plural,
+} from "@/lib/utils";
+import {
+  ACTIVE_PHASE_STATUSES,
+  type Experiment,
+  type ExperimentStatus,
+  TERMINAL_PHASE_STATUSES,
+} from "@/types/api";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 export const Route = createFileRoute("/dashboard")({
@@ -127,7 +137,11 @@ function DashboardPage() {
     ],
   );
 
-  const rangeLabel = `last ${chartRangeMin}m`;
+  const rangeLabel = `last ${chartRangeMin === 60 ? "1h" : `${chartRangeMin}m`}`;
+  const recentRows = useMemo(
+    () => (experiments.data ?? []).slice(0, 8).map(toRecentRow),
+    [experiments.data],
+  );
   const bundle = dashboardMetrics.data;
 
   return (
@@ -229,7 +243,7 @@ function DashboardPage() {
                   range: bundle?.errorRateRange,
                   render: (v: number) => ({ value: formatPercent(v) }),
                   series: 4,
-                  footer: `OTel span errors + HTTP 4xx/5xx · ${rangeLabel}`,
+                  footer: `platform total · ${rangeLabel}`,
                 },
                 {
                   label: "Cache-box hit rate",
@@ -238,7 +252,7 @@ function DashboardPage() {
                   range: bundle?.cacheHitRateRange,
                   render: (v: number) => ({ value: formatPercent(v) }),
                   series: 1,
-                  footer: `cache-box replay · all services · ${rangeLabel}`,
+                  footer: `all services · ${rangeLabel}`,
                 },
               ] as const satisfies readonly TileSpec[]
             ).map((t) => {
@@ -266,149 +280,96 @@ function DashboardPage() {
           </div>
         </section>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <Card className="xl:col-span-2">
-            <CardHeader className="flex-row items-end justify-between">
-              <div>
-                <CardTitle className="text-base">Recent experiments</CardTitle>
-                <p className="text-xs text-muted-foreground">Last 7 days</p>
-              </div>
-              <Link to="/experiments" className="text-sm text-primary hover:underline">
-                View all →
-              </Link>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Experiment</TableHead>
-                    <TableHead>Workflows</TableHead>
-                    <TableHead>Phase</TableHead>
-                    <TableHead>Started</TableHead>
-                    <TableHead>Duration</TableHead>
-                    <TableHead className="text-right">Progress</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {experiments.isLoading ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-muted-foreground">
-                        Loading…
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                  {experiments.isError ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-muted-foreground">
-                        {experimentsLoadErrorMessage(experiments.error)}
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                  {experiments.data?.slice(0, 8).map((e) => {
-                    // The phase in flight, else the last one in plan order.
-                    const currentPhase =
-                      e.phases.find((p) => ACTIVE_PHASE_STATUSES.has(p.status)) ??
-                      e.phases[e.phases.length - 1];
-                    const durationMs =
-                      e.started_at && e.completed_at
-                        ? new Date(e.completed_at).getTime() - new Date(e.started_at).getTime()
-                        : null;
-                    const donePhases = e.phases.filter((p) =>
-                      TERMINAL_PHASE_STATUSES.has(p.status),
-                    );
-                    const progress = e.phases.length
-                      ? `${donePhases.length}/${e.phases.length}`
-                      : "—";
-                    const workflowIds = experimentsApi.workflowIdsForExperiment(e);
-                    const wf = workflowIds.length > 0 ? `${workflowIds.length}` : "—";
-                    const { dotStatus, label } = experimentStatusPresentation(e.status);
-                    return (
-                      <TableRow key={e.id}>
-                        <TableCell className="font-medium">{e.name}</TableCell>
-                        <TableCell className="font-mono text-xs">{wf}</TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {currentPhase?.name ?? "—"}
-                        </TableCell>
-                        <TableCell className="text-xs tabular-nums text-muted-foreground">
-                          {formatRelative(e.started_at)}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {formatDurationMs(durationMs)}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs">{progress}</TableCell>
-                        <TableCell>
-                          <StatusDot status={dotStatus} label={label} />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+        {/* Side by side only from 1760px: the recent-experiments table needs
+            about 880px for all seven columns, Status included. */}
+        <div className="mt-6 grid grid-cols-1 gap-4 min-[1760px]:grid-cols-3">
+          <section aria-labelledby="recent-experiments" className="min-w-0 min-[1760px]:col-span-2">
+            <div className="mb-3 flex items-center gap-2">
+              <h2 id="recent-experiments" className="text-heading">
+                Recent experiments
+              </h2>
+              {IS_MOCK ? <Badge variant="simulated" /> : null}
+              <RouterLink variant="standalone" arrow to="/experiments" className="ml-auto">
+                View all
+              </RouterLink>
+            </div>
+            <DataTable
+              caption="Recent experiments"
+              columns={RECENT_COLUMNS}
+              rows={recentRows}
+              loading={experiments.isLoading}
+              skeletonRows={3}
+              empty={
+                experiments.isError ? (
+                  <EmptyState
+                    kind="error"
+                    compact
+                    title="Couldn't load experiments"
+                    description={experimentsLoadErrorMessage(experiments.error)}
+                  />
+                ) : (
+                  <EmptyState compact title="No experiments yet." />
+                )
+              }
+            />
+          </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                Services{" "}
-                <span className="font-normal text-muted-foreground">
-                  · {servicesPanel.total} total
+          <Card className="min-w-0">
+            <CardHeader className="gap-1">
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-heading">Services</CardTitle>
+                <span className="text-small text-muted-foreground">
+                  {plural(servicesPanel.total, "service")}
                 </span>
-              </CardTitle>
-              <p className="text-xs text-muted-foreground">
-                SDK registrations from manteion (grouped by service), plus any other{" "}
-                <code className="font-mono">service_name</code> seen in Prometheus{" "}
-                <code className="font-mono">calls_total</code> (traffic-only rows show as unknown
-                until they register).
-              </p>
+                {IS_MOCK ? <Badge variant="simulated" /> : null}
+                <RouterLink variant="standalone" arrow to="/services" className="ml-auto">
+                  View all
+                </RouterLink>
+              </div>
+              {IS_MOCK ? null : (
+                <p className="text-xs text-muted-foreground">
+                  SDK registrations from manteion (grouped by service), plus any other{" "}
+                  <code className="font-mono">service_name</code> seen in Prometheus{" "}
+                  <code className="font-mono">calls_total</code> (traffic-only rows show as unknown
+                  until they register).
+                </p>
+              )}
             </CardHeader>
-            <CardContent className="max-h-[28rem] space-y-0 overflow-y-auto pr-1">
-              {instances.isLoading ? (
-                <p className="text-xs text-muted-foreground">Loading SDK instances…</p>
-              ) : null}
-              {servicesPanel.rows.length > 0 ? (
-                <ul className="divide-y divide-border">
-                  {servicesPanel.rows.map((row) => (
-                    <li
-                      key={row.key}
-                      className="flex items-center justify-between gap-3 py-2.5 first:pt-0"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-mono text-mono-value font-medium">
-                          {row.name}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {row.source === "sdk" ? (
-                            <>
-                              {row.instanceCount > 1 ? `${row.instanceCount} pods · ` : ""}
-                              {row.version === "mixed"
-                                ? "mixed versions"
-                                : row.version
-                                  ? formatVersion(row.version)
-                                  : "v?"}
-                            </>
-                          ) : (
-                            <>Prometheus traffic only (no SDK registration)</>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="text-[11px] leading-normal tabular-nums text-muted-foreground">
-                          {row.hint}
-                        </span>
-                        <StatusDot status={row.dotStatus} label={false} />
-                      </div>
+            <CardContent className="max-h-[28rem] space-y-0 overflow-y-auto px-3 pr-1">
+              {instances.isLoading ||
+              (servicesPanel.rows.length === 0 && servicesFromMetrics.isLoading) ? (
+                <ul aria-busy="true" aria-label="Loading services">
+                  {[0, 1, 2, 3].map((i) => (
+                    <li key={i} className="flex items-center gap-3 px-3 py-3">
+                      <Skeleton width={14} height={14} />
+                      <Skeleton width={`${50 + ((i * 13) % 30)}%`} height={12} />
                     </li>
                   ))}
                 </ul>
               ) : null}
-              {!instances.isLoading && servicesFromMetrics.isLoading ? (
-                <p className="text-xs text-muted-foreground">
-                  {(instances.data?.length ?? 0) === 0
-                    ? "Loading services from metrics…"
-                    : "Loading Prometheus service names to merge…"}
-                </p>
+              {servicesPanel.rows.length > 0 ? (
+                <ul aria-label="Services">
+                  {servicesPanel.rows.map((row) => (
+                    <li key={row.key}>
+                      <ServiceRow
+                        name={row.name}
+                        status={row.dotStatus}
+                        hint={row.hint}
+                        subtitle={
+                          row.source === "sdk"
+                            ? `${row.instanceCount > 1 ? `${row.instanceCount} pods · ` : ""}${
+                                row.version === "mixed"
+                                  ? "mixed versions"
+                                  : row.version
+                                    ? formatVersion(row.version)
+                                    : "v?"
+                              }`
+                            : "Prometheus traffic only (no SDK registration)"
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
               ) : null}
               {servicesPanel.rows.length === 0 &&
               !instances.isLoading &&
@@ -466,25 +427,78 @@ function serviceHealthFooter(
   return `${parts.join(" · ")} of ${health.services} services`;
 }
 
-function experimentStatusPresentation(status: ExperimentStatus): {
-  dotStatus: "healthy" | "degraded" | "down" | "unknown" | "complete" | "stopped";
-  label: string;
-} {
-  switch (status) {
-    case "running":
-      return { dotStatus: "healthy", label: "running" };
-    case "planned":
-      return { dotStatus: "degraded", label: "planned" };
-    case "completed":
-      return { dotStatus: "complete", label: "complete" };
-    case "failed":
-      return { dotStatus: "down", label: "failed" };
-    case "cancelled":
-      return { dotStatus: "stopped", label: "stopped" };
-    default:
-      return { dotStatus: "unknown", label: String(status) };
-  }
+interface RecentRow {
+  id: string;
+  name: string;
+  workflows: string;
+  phase: string;
+  started: string;
+  startedAt: number;
+  duration: string;
+  progress: string;
+  status: ExperimentStatus;
 }
+
+function toRecentRow(e: Experiment): RecentRow {
+  // The phase in flight, else the last one in plan order.
+  const currentPhase =
+    e.phases.find((p) => ACTIVE_PHASE_STATUSES.has(p.status)) ?? e.phases[e.phases.length - 1];
+  const durationMs =
+    e.started_at && e.completed_at
+      ? new Date(e.completed_at).getTime() - new Date(e.started_at).getTime()
+      : null;
+  const done = e.phases.filter((p) => TERMINAL_PHASE_STATUSES.has(p.status)).length;
+  const workflowIds = experimentsApi.workflowIdsForExperiment(e);
+  return {
+    id: e.id,
+    name: e.name,
+    workflows: workflowIds.length > 0 ? String(workflowIds.length) : "—",
+    phase: currentPhase?.name ?? "—",
+    started: formatRelative(e.started_at),
+    startedAt: e.started_at ? Date.parse(e.started_at) : 0,
+    duration: formatDurationMs(durationMs),
+    progress: e.phases.length ? `${done}/${e.phases.length}` : "—",
+    status: e.status,
+  };
+}
+
+const RECENT_COLUMNS: readonly DataTableColumn<RecentRow>[] = [
+  {
+    key: "name",
+    header: "Experiment",
+    render: (r) => (
+      <RouterLink
+        to="/experiments/$experimentId"
+        params={{ experimentId: r.id }}
+        className="font-medium text-foreground no-underline hover:underline"
+      >
+        {r.name}
+      </RouterLink>
+    ),
+  },
+  { key: "workflows", header: "Workflows", mono: true, numeric: true, hideBelow: "split" },
+  {
+    key: "phase",
+    header: "Phase",
+    mono: true,
+    hideBelow: "nav",
+    // A long phase name is cut, with the whole name in its title, so Status
+    // always stays in view.
+    render: (r) => (
+      <span className="block max-w-[12rem] truncate" title={r.phase}>
+        {r.phase}
+      </span>
+    ),
+  },
+  { key: "started", header: "Started", muted: true, hideBelow: "nav" },
+  { key: "duration", header: "Duration", mono: true, hideBelow: "split" },
+  { key: "progress", header: "Progress", mono: true, numeric: true, hideBelow: "nav" },
+  {
+    key: "status",
+    header: "Status",
+    render: (r) => <StatusPill {...experimentStatusPill(r.status)} variant="plain" />,
+  },
+];
 
 function experimentsLoadErrorMessage(err: unknown): string {
   if (err instanceof ApiError && err.status === 404) {

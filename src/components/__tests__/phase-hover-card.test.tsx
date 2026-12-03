@@ -60,9 +60,9 @@ describe("PhaseSummaryContent", () => {
     expect(screen.getByText("rule-003")).toBeTruthy();
     expect(screen.getByText("cartservice")).toBeTruthy();
     // completed_at − started_at = 134 s
-    expect(screen.getByText(/2m 14s/)).toBeTruthy();
-    // error_rate 0.0123 → 1.23%; p99 delta vs baseline (2500 vs 2000) → +25%
-    expect(screen.getByText("1.23%")).toBeTruthy();
+    expect(screen.getByText(/2 min 14 s/)).toBeTruthy();
+    // error_rate 0.0123 → 1.2% (one decimal below 10%); p99 delta vs baseline (2500 vs 2000) → +25%
+    expect(screen.getByText("1.2%")).toBeTruthy();
     expect(screen.getByText("+25% vs baseline")).toBeTruthy();
   });
 

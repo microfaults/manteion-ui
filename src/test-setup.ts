@@ -22,4 +22,15 @@ if (typeof window !== "undefined") {
   window.scrollTo = () => {};
 }
 
-export {};
+// The mock engine keeps the completed sample run in sessionStorage for the
+// browser session. Clear it before every test, so a test that completes the
+// sample cannot make the next fresh engine import restore it.
+import { beforeEach } from "vitest";
+
+beforeEach(() => {
+  try {
+    sessionStorage.clear();
+  } catch {
+    // No storage in this environment.
+  }
+});

@@ -85,4 +85,29 @@ describe("ServicesPage", () => {
     const panel = await screen.findByRole("region", { name: "Details" });
     expect(await within(panel).findByText("10.0.0.32:8080")).toBeTruthy();
   });
+
+  it("shows Instance not found with Clear selection for an unknown id, never the mock error", async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithRouter(<ServicesPage />, "/?selected=nope");
+    const panel = await screen.findByRole("region", { name: "Details" });
+    expect(
+      await within(panel).findByRole("heading", { level: 2, name: "Instance not found" }),
+    ).toBeTruthy();
+    expect(panel.textContent).toContain("nope");
+    expect(panel.textContent).not.toMatch(/Mock|not found:|—/);
+    expect(servicesApi.getSDKInstance).not.toHaveBeenCalledWith("nope");
+    await user.click(within(panel).getByRole("button", { name: "Clear selection" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("selected"));
+    expect(screen.queryByRole("region", { name: "Details" })).toBeNull();
+  });
+
+  it("keeps only the instance and its status below 900px", async () => {
+    renderWithRouter(<ServicesPage />);
+    await screen.findByText("cart-sdk-j7k8l");
+    const heads = screen.getAllByRole("columnheader");
+    const hidden = heads.filter((h) => h.className.includes("max-nav:hidden"));
+    expect(hidden.map((h) => h.textContent)).toEqual(["Version", "Last poll"]);
+    const cells = rowOf("cart-sdk-j7k8l").querySelectorAll("td");
+    expect([...cells].filter((c) => c.className.includes("max-nav:hidden"))).toHaveLength(2);
+  });
 });

@@ -48,3 +48,45 @@ export const DEMO_COPY: Readonly<Record<DemoMode, DemoCopy>> = {
     facts: [],
   },
 };
+
+/** The sample run's own words on its Overview: the replay note and the
+ *  "what you just saw" summary. Functions of the numbers, so every figure
+ *  comes from the fixtures and the engine; nothing here is typed in twice.
+ *  Simulated mode only (a live build has no replayed sample), and it never
+ *  repeats DEMO_COPY's disclosure. */
+export const SAMPLE_RUN_COPY = {
+  comparisonTitle: "Browse p95",
+  recordedOn: (date: string) => `Recorded on ${date}`,
+  replayCaption: (phases: number, seconds: number) => `${phases} × ${seconds} s, replayed fast`,
+  /** "Replay of a run recorded on 2026-08-25: 3 × 120 s of browse load at 3
+   *  journeys/s, played back fast, 8 s per phase here." Then, once complete,
+   *  the exact request count. */
+  replayNote: (o: {
+    recordedOn: string;
+    phases: number;
+    seconds: number;
+    rate: string;
+    stepSeconds: number;
+    requests?: string;
+  }) =>
+    `Replay of a run recorded on ${o.recordedOn}: ${o.phases} × ${o.seconds} s of browse load at ${o.rate}, played back fast, ${o.stepSeconds} s per phase here.${
+      o.requests ? ` Each journey makes several requests: ${o.requests} in all.` : ""
+    }`,
+  summaryTitle: "What you just saw",
+  /** One paragraph from the three recorded p95 values and their change. */
+  summary: (o: {
+    plain: string;
+    fault: string;
+    after: string;
+    change: string;
+    delay: string;
+    service: string;
+  }) =>
+    `With no fault, browse p95 was ${o.plain}. With the rule adding ${o.delay} at ${o.service}, it was ${o.fault}, a change of ${o.change}. After the rule was removed it came back to ${o.after}. The product and cart pages, which make up the p95 tail, call ${o.service} about seven times each, so p95 pays the added delay about seven times over.`,
+  nextSteps: "Next steps",
+  measuredLink: "The same figures on the landing page",
+  ruleLink: (name: string) => `The rule: ${name}`,
+  faultLink: (name: string) => `Its fault: ${name}`,
+  phaseLink: (name: string) => `Phase ${name}`,
+  measuredHref: "/#measured",
+} as const;
