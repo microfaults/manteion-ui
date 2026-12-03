@@ -297,7 +297,7 @@ function DashboardPage() {
                         <TableCell className="font-mono text-xs">
                           {currentPhase?.name ?? "—"}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="text-xs tabular-nums text-muted-foreground">
                           {formatRelative(e.started_at)}
                         </TableCell>
                         <TableCell className="font-mono text-xs">

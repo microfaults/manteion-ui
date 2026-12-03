@@ -1,5 +1,6 @@
 import { PhaseTimeline } from "@/components/experiments/phase-timeline";
 import * as engine from "@/lib/api/mock-experiments";
+import { byTextContent } from "@/test-utils/text";
 import type { Experiment, PhaseSummary } from "@/types/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -158,7 +159,7 @@ describe("PhaseTimeline", () => {
     expect(within(baseline).queryByText(/via zeus run stats/)).toBeNull();
 
     const iso = row("isolation-productcatalog");
-    expect(within(iso).getByText(/3m 24s \/ 5m · time-based/)).toBeTruthy();
+    expect(within(iso).getByText(byTextContent(/3m 24s \/ 5m · time-based/))).toBeTruthy();
     expect((within(iso).getByRole("progressbar") as HTMLProgressElement).value).toBe(68);
     expect(within(iso).getByText("hang-catalog")).toBeTruthy();
     expect(within(iso).getByText("cartservice")).toBeTruthy();

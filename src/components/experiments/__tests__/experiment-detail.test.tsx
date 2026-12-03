@@ -1,4 +1,5 @@
 import { ExperimentDetail } from "@/components/experiments/experiment-detail";
+import { byTextContent } from "@/test-utils/text";
 import type { Experiment } from "@/types/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -179,7 +180,7 @@ describe("ExperimentDetail", () => {
       computed_at: justNow,
     });
     render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));
-    expect(await screen.findByText(/started just now/)).toBeTruthy();
+    expect(await screen.findByText(byTextContent(/started just now/))).toBeTruthy();
     const computed = await screen.findByText("Computed");
     expect(computed.nextElementSibling?.textContent).toBe("just now");
     expect(screen.queryByText(/\b0s ago/)).toBeNull();

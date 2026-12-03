@@ -1,5 +1,6 @@
 import { PhaseDetail } from "@/components/phases/phase-detail";
 import { renderWithRouter } from "@/test-utils/render-with-router";
+import { byTextContent } from "@/test-utils/text";
 import type { Experiment, PhaseDetail as PhaseDetailDto } from "@/types/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -162,7 +163,7 @@ describe("PhaseDetail", () => {
     expect(screen.getByRole("link", { name: "checkout-p99-isolation" }).getAttribute("href")).toBe(
       "/experiments/exp-1",
     );
-    expect(screen.getByText(/3m 24s \/ 5m · time-based/)).toBeTruthy();
+    expect(screen.getByText(byTextContent(/3m 24s \/ 5m · time-based/))).toBeTruthy();
     expect((screen.getByRole("progressbar") as HTMLProgressElement).value).toBe(68);
 
     const workflows = screen.getByRole("region", { name: "Workflows" });
@@ -232,20 +233,20 @@ describe("PhaseDetail", () => {
   it("tags the timing line as accelerated only for a phase the mock engine drives", async () => {
     engine.driven.add("ph-iso");
     const { unmount } = renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
-    const timing = await screen.findByText(/3m 24s \/ 5m · time-based/);
+    const timing = await screen.findByText(byTextContent(/3m 24s \/ 5m · time-based/));
     expect(within(timing).queryByText("accelerated")).toBeNull();
     unmount();
 
     env.isMock = true;
     engine.driven.clear();
     const fixture = renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
-    const fixtureTiming = await screen.findByText(/3m 24s \/ 5m · time-based/);
+    const fixtureTiming = await screen.findByText(byTextContent(/3m 24s \/ 5m · time-based/));
     expect(within(fixtureTiming).queryByText("accelerated")).toBeNull();
     fixture.unmount();
 
     engine.driven.add("ph-iso");
     renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
-    const mockTiming = await screen.findByText(/3m 24s \/ 5m · time-based/);
+    const mockTiming = await screen.findByText(byTextContent(/3m 24s \/ 5m · time-based/));
     const tag = within(mockTiming).getByText("accelerated");
     expect(tag.getAttribute("title")).toBe("Phases advance every 8 seconds in this simulation");
   });

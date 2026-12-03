@@ -30,6 +30,17 @@ describe("globals.css", () => {
     expect(css).not.toContain(".label {");
   });
 
+  it("keeps tabular figures off the body and on mono values", () => {
+    // Inter's tnum also widens the hyphen ("faults-lab", "2026-08-25"), so
+    // the body sets no numeric variant; digits that must align opt in.
+    const body = css.match(/^\s*body\s*\{([^}]*)\}/m);
+    expect(body).not.toBeNull();
+    expect(body?.[1]).toContain("font: var(--type-body)");
+    expect(body?.[1]).not.toContain("font-variant-numeric");
+    expect(css.match(/font-variant-numeric/g)).toHaveLength(1);
+    expect(css).toMatch(/\.mono-label\s*\{[^}]*font-variant-numeric: tabular-nums/);
+  });
+
   it("sets body type from the --type-body shorthand and keeps full-height roots", () => {
     // Biome formats the shorthand as "0.875rem / 1.25rem".
     expect(css).toMatch(/--type-body: 400 0\.875rem\s*\/\s*1\.25rem var\(--font-sans\)/);

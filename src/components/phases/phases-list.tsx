@@ -104,7 +104,7 @@ export function PhasesList() {
           onChange={(e) => setStatus(e.target.value as typeof status)}
           options={STATUS_FILTERS}
         />
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ml-auto text-xs tabular-nums text-muted-foreground">
           {phases.data ? `${rows.length} of ${phases.data.length} phases` : ""}
         </span>
       </div>

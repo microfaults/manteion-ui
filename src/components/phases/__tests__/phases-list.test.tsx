@@ -65,7 +65,9 @@ describe("PhasesList", () => {
       "/experiments/exp-1",
     );
     expect(within(row).getByText("running")).toBeTruthy();
-    expect(screen.getByText("4 of 4 phases")).toBeTruthy();
+    const counter = screen.getByText("4 of 4 phases");
+    // The counter changes in place, so its digits are tabular.
+    expect(counter.className).toContain("tabular-nums");
 
     fireEvent.change(screen.getByLabelText("Status filter"), { target: { value: "completed" } });
     await waitFor(() => expect(screen.getByText("2 of 4 phases")).toBeTruthy());

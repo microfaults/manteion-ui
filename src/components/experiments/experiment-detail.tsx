@@ -156,9 +156,8 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
           <p className="mt-1 text-sm text-muted-foreground">
             {exp.description ? `${exp.description} · ` : ""}
             {exp.created_by ? `created by ${exp.created_by} · ` : ""}
-            {exp.started_at
-              ? `started ${formatRelative(exp.started_at)}`
-              : `created ${formatRelative(exp.created_at)}`}
+            {exp.started_at ? "started " : "created "}
+            <span className="tabular-nums">{formatRelative(exp.started_at ?? exp.created_at)}</span>
           </p>
           {exp.hypothesis ? (
             <p className="mt-1 text-sm">
@@ -260,7 +259,7 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
                     : "—"}
               </dd>
               <dt className="text-muted-foreground">Created</dt>
-              <dd>{formatRelative(exp.created_at)}</dd>
+              <dd className="tabular-nums">{formatRelative(exp.created_at)}</dd>
             </dl>
           </div>
           <div className="rounded-lg border border-border bg-card p-4 text-sm">
@@ -284,7 +283,7 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
                   {formatCount(rollup.total_request_count)}
                 </dd>
                 <dt className="text-muted-foreground">Computed</dt>
-                <dd>{formatRelative(rollup.computed_at)}</dd>
+                <dd className="tabular-nums">{formatRelative(rollup.computed_at)}</dd>
               </dl>
             ) : (
               <p className="mt-2 text-xs text-muted-foreground">

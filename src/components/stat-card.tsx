@@ -79,7 +79,7 @@ export function StatCard({
             {delta.direction === "up" && "▲"}
             {delta.direction === "down" && "▼"}
             {delta.direction === "flat" && "·"}
-            <span>{delta.value}</span>
+            <span className="tabular-nums">{delta.value}</span>
           </div>
         ) : null}
         {footer ? <div className="mt-3 text-xs text-muted-foreground">{footer}</div> : null}

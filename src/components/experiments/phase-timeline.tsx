@@ -311,8 +311,11 @@ function Timing({ phase, now }: { phase: PhaseSummary; now?: number }) {
       <div className="mt-1">
         <p className="text-xs text-muted-foreground">
           {phase.status === "running" ? "" : `${phase.status} · `}
-          {formatDurationMs(progress.elapsedMs)}
-          {planned} · time-based
+          <span className="tabular-nums">
+            {formatDurationMs(progress.elapsedMs)}
+            {planned}
+          </span>{" "}
+          · time-based
           <AcceleratedTag phaseId={phase.id} />
         </p>
         {progress.fraction != null ? (
@@ -334,7 +337,8 @@ function Timing({ phase, now }: { phase: PhaseSummary; now?: number }) {
   }
   return (
     <p className="mt-0.5 text-xs text-muted-foreground">
-      {formatDurationMs(progress.elapsedMs)} · {formatRelative(phase.started_at)}
+      <span className="tabular-nums">{formatDurationMs(progress.elapsedMs)}</span> ·{" "}
+      {formatRelative(phase.started_at)}
       {phase.completed_at ? ` → ${formatRelative(phase.completed_at)}` : ""}
       <AcceleratedTag phaseId={phase.id} />
     </p>
