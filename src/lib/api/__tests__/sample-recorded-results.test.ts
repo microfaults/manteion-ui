@@ -35,6 +35,10 @@ function runToEnd(id: string) {
 }
 
 describe("sample experiment replays the recorded figures", () => {
+  it("dates the recording", () => {
+    expect(f.SAMPLE_RECORDED_ON).toBe("2026-08-25");
+  });
+
   it("covers exactly the sample's three phases", () => {
     expect(Object.keys(f.SAMPLE_RECORDED_RESULTS).sort()).toEqual(
       ["catalog-latency-50ms", "plain", "plain-end"].sort(),

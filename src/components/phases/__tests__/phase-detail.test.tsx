@@ -323,4 +323,17 @@ describe("PhaseDetail", () => {
       expect(within(results()).getByText("7.0ms · 10.5ms")).toBeTruthy();
     });
   });
+
+  it("shows a skeleton, never Loading results…, while results load", async () => {
+    vi.mocked(phasesApi.getPhaseDetail).mockResolvedValue({
+      ...DETAIL,
+      status: "completed",
+      completed_at: "2026-06-01T00:11:36Z",
+    });
+    vi.mocked(experimentsApi.getPhaseResults).mockImplementation(() => new Promise(() => {}));
+    renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
+    const results = await screen.findByRole("region", { name: "Results" });
+    await waitFor(() => expect(results.querySelector("[aria-busy='true']")).toBeTruthy());
+    expect(within(results).queryByText(/Loading/)).toBeNull();
+  });
 });

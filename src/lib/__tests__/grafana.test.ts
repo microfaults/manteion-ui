@@ -1,5 +1,47 @@
-import { grafanaDashboardUrl, grafanaPanelSrc } from "@/lib/grafana";
-import { describe, expect, it } from "vitest";
+import {
+  grafanaBaseUrl,
+  grafanaDashboardUrl,
+  grafanaEmbedAllowed,
+  grafanaPanelSrc,
+} from "@/lib/grafana";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const env = vi.hoisted(() => ({ isMock: false }));
+vi.mock("@/lib/env", () => ({
+  get IS_MOCK() {
+    return env.isMock;
+  },
+}));
+
+afterEach(() => {
+  env.isMock = false;
+  vi.unstubAllEnvs();
+});
+
+describe("grafana gate", () => {
+  it("gives no base URL in the mock build, even when VITE_GRAFANA_URL is set", () => {
+    env.isMock = true;
+    vi.stubEnv("VITE_GRAFANA_URL", "http://grafana.test");
+    expect(grafanaBaseUrl()).toBeUndefined();
+  });
+
+  it("reads VITE_GRAFANA_URL in operator builds", () => {
+    vi.stubEnv("VITE_GRAFANA_URL", "http://grafana.test");
+    expect(grafanaBaseUrl()).toBe("http://grafana.test");
+    vi.stubEnv("VITE_GRAFANA_URL", "");
+    expect(grafanaBaseUrl()).toBeUndefined();
+  });
+
+  it("allows embedding only in operator builds with VITE_GRAFANA_EMBED=true", () => {
+    vi.stubEnv("VITE_GRAFANA_EMBED", "true");
+    expect(grafanaEmbedAllowed()).toBe(true);
+    env.isMock = true;
+    expect(grafanaEmbedAllowed()).toBe(false);
+    env.isMock = false;
+    vi.stubEnv("VITE_GRAFANA_EMBED", "false");
+    expect(grafanaEmbedAllowed()).toBe(false);
+  });
+});
 
 const window = { from: "2026-09-12T19:41:00Z", to: "2026-09-12T19:44:30Z" };
 

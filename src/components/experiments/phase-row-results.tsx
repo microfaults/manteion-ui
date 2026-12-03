@@ -3,7 +3,9 @@
  * fallback for run-only phases (captioned, so the operator knows the numbers
  * came from zeus's in-memory summary rather than manteion's tables).
  */
+import { Skeleton } from "@/components/ui/skeleton";
 import { isRecordedPhase } from "@/lib/api/mock-experiments";
+import { SAMPLE_RECORDED_ON } from "@/lib/api/mock-fixtures";
 import { IS_MOCK } from "@/lib/env";
 import { type PhaseMetrics, pctDelta } from "@/lib/phase-metrics";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
@@ -63,6 +65,23 @@ export function MetricsGrid({
   );
 }
 
+/** MetricsGrid's shape while a phase's results load: the same box and
+ *  columns, so nothing jumps when the numbers arrive. */
+export function MetricsGridSkeleton() {
+  return (
+    <div aria-busy="true" className="rounded-md border border-border bg-muted/30 p-2 text-xs">
+      <div className="grid grid-cols-3 gap-2">
+        {["p99", "rate", "errors"].map((k) => (
+          <div key={k} className="grid gap-1 py-0.5">
+            <Skeleton width={32} height={10} />
+            <Skeleton width={64} height={16} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Mock build only: where a phase's stored numbers came from. The sample's
  *  phases replay the real run when it ran unmodified to its end; everything
  *  else is generated in the browser. */
@@ -91,7 +110,7 @@ function ProvenanceTag({ provenance }: { provenance: "recorded" | "synthetic" })
       className="mt-1.5 inline-block rounded border border-border px-1 py-px text-[10px] text-muted-foreground"
       title={
         recorded
-          ? "Measured on the real testbed on 2026-08-25 (experiment exp12-dose), replayed here"
+          ? `Measured on the real testbed on ${SAMPLE_RECORDED_ON} (experiment exp12-dose), replayed here`
           : "Generated in your browser; no load ran"
       }
     >
@@ -142,7 +161,7 @@ export function PhaseRowResults({
   if (phase.status === "skipped") {
     return <p className="text-xs italic text-muted-foreground">Skipped — nothing measured.</p>;
   }
-  if (state.isLoading) return <p className="text-xs text-muted-foreground">Loading results…</p>;
+  if (state.isLoading) return <MetricsGridSkeleton />;
   if (state.metrics) {
     const caption = phase.workflows.length === 1 ? phase.workflows[0]?.workflow_id : undefined;
     return (

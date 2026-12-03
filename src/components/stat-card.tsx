@@ -1,89 +1,181 @@
-import { Card, CardContent } from "@/components/ui/card";
+/**
+ * StatCard: a headline number. A mono label, the value in display type with
+ * its unit, and a signed change coloured by whether it is good or bad. Loading,
+ * empty and error states keep the card's size.
+ */
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
-type StatAccent = "blue" | "red" | "green" | "amber" | "purple" | "neutral";
-
-interface StatCardProps {
-  /** Uppercase eyebrow label. */
-  label: ReactNode;
-  /** Big top-line value (string or mono number). */
+export interface Delta {
+  /** Signed with a true minus: "+354.4 ms", "−2.1 ms". */
   value: ReactNode;
-  /** Optional delta pill — direction colors it (up=green, down=red). */
-  delta?: { value: string; direction: "up" | "down" | "flat" };
-  /** Muted footer note under the value. */
+  direction: "up" | "down" | "flat";
+  /** Without it, up is good and down is bad (StatCard) or neutral (tiles). */
+  tone?: "good" | "bad" | "neutral";
+}
+
+export interface StatCardProps {
+  /** Shown uppercase in mono-label. */
+  label: ReactNode;
+  value?: ReactNode;
+  /** After the value, in muted text. */
+  unit?: string;
+  delta?: Delta;
+  /** Muted note under the value. */
   footer?: ReactNode;
-  /** Accent color for the top bar + hover glow. */
-  accent?: StatAccent;
-  /** Optional icon (e.g. a lucide glyph) in the top-right. */
+  /** Top right, unless the card is simulated. */
   icon?: ReactNode;
+  /** A "Simulated" badge top right, in place of the icon. */
+  simulated?: boolean;
+  loading?: boolean;
+  /** "—" with "No data for this range". */
+  empty?: boolean;
+  /** "—" with this message in destructive. */
+  error?: ReactNode;
+  /** Accepted and ignored: tiles carry no accent colour. */
+  accent?: string;
   className?: string;
   style?: CSSProperties;
 }
 
-const accentBar: Record<StatAccent, string> = {
-  blue: "bg-primary",
-  red: "bg-status-down",
-  green: "bg-status-healthy",
-  amber: "bg-status-degraded",
-  purple: "bg-chart-5",
-  neutral: "bg-border-strong",
-};
+const TONE_CLASS = {
+  good: "text-status-healthy",
+  bad: "text-status-down",
+  neutral: "text-muted-foreground",
+} as const;
 
-const accentGlow: Record<StatAccent, string> = {
-  blue: "hover:ring-primary/40",
-  red: "hover:ring-status-down/40",
-  green: "hover:ring-status-healthy/40",
-  amber: "hover:ring-status-degraded/40",
-  purple: "hover:ring-chart-5/40",
-  neutral: "hover:ring-border-strong/40",
-};
+const GLYPH = { up: ArrowUp, down: ArrowDown, flat: Minus } as const;
+
+export function StatDelta({
+  delta,
+  fallbackTone,
+}: {
+  delta: Delta;
+  fallbackTone: "direction" | "neutral";
+}) {
+  const tone =
+    delta.tone ??
+    (fallbackTone === "neutral"
+      ? "neutral"
+      : delta.direction === "up"
+        ? "good"
+        : delta.direction === "down"
+          ? "bad"
+          : "neutral");
+  const Glyph = GLYPH[delta.direction];
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-0.5 whitespace-nowrap text-small font-medium tabular-nums",
+        TONE_CLASS[tone],
+      )}
+    >
+      <Glyph aria-hidden="true" className="size-3 shrink-0" />
+      {delta.value}
+    </span>
+  );
+}
+
+/** The label row shared by StatCard and SparklineTile. */
+export function StatHead({ label, right }: { label: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="flex min-h-5 items-center justify-between gap-2">
+      <span className="font-mono text-mono-label uppercase text-muted-foreground">{label}</span>
+      {right ? <span className="flex shrink-0 items-center gap-1">{right}</span> : null}
+    </div>
+  );
+}
+
+/** The value row shared by StatCard and SparklineTile. */
+export function StatValue({
+  value,
+  unit,
+  loading,
+  empty,
+  skeletonWidth,
+}: {
+  value?: ReactNode;
+  unit?: string;
+  loading?: boolean;
+  empty?: boolean;
+  skeletonWidth: number;
+}) {
+  const row = "flex min-h-10 flex-wrap items-baseline gap-1.5 text-display tabular-nums";
+  if (loading) {
+    return (
+      <div className={cn(row, "items-center")}>
+        <Skeleton width={skeletonWidth} height={28} />
+      </div>
+    );
+  }
+  if (empty) {
+    return (
+      <div className={cn(row, "text-muted-foreground")} role="img" aria-label="No data">
+        —
+      </div>
+    );
+  }
+  return (
+    <div className={cn(row, "text-foreground")}>
+      {value}
+      {unit ? (
+        <span className="text-base font-medium tracking-normal text-muted-foreground">{unit}</span>
+      ) : null}
+    </div>
+  );
+}
 
 export function StatCard({
   label,
   value,
+  unit,
   delta,
   footer,
-  accent = "neutral",
   icon,
+  simulated = false,
+  loading = false,
+  empty = false,
+  error,
   className,
   style,
 }: StatCardProps) {
+  const failed = error !== undefined && error !== null && error !== false;
   return (
     <Card
+      className={cn("grid min-w-0 gap-2 px-5 py-4", className)}
       style={style}
-      className={cn(
-        "relative overflow-hidden border-border transition-shadow hover:ring-1",
-        accentGlow[accent],
-        className,
-      )}
+      aria-busy={loading || undefined}
     >
-      <div className={cn("absolute inset-x-0 top-0 h-0.5", accentBar[accent])} />
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between gap-2">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {label}
-          </div>
-          {icon ? <div className="shrink-0 text-muted-foreground">{icon}</div> : null}
-        </div>
-        <div className="mt-2 text-3xl font-semibold tabular-nums">{value}</div>
-        {delta ? (
-          <div
-            className={cn(
-              "mt-1 inline-flex items-center gap-1 text-xs font-medium",
-              delta.direction === "up" && "text-status-healthy",
-              delta.direction === "down" && "text-status-down",
-              delta.direction === "flat" && "text-muted-foreground",
-            )}
-          >
-            {delta.direction === "up" && "▲"}
-            {delta.direction === "down" && "▼"}
-            {delta.direction === "flat" && "·"}
-            <span className="tabular-nums">{delta.value}</span>
-          </div>
+      <StatHead
+        label={label}
+        right={
+          simulated ? (
+            <Badge variant="simulated" />
+          ) : icon ? (
+            <span className="text-muted-foreground">{icon}</span>
+          ) : null
+        }
+      />
+      <StatValue
+        value={value}
+        unit={unit}
+        loading={loading}
+        empty={empty || failed}
+        skeletonWidth={120}
+      />
+      <div className="flex min-h-4 flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground">
+        {loading ? <Skeleton width={90} height={10} /> : null}
+        {!loading && failed ? <span className="text-destructive">{error}</span> : null}
+        {!loading && !failed && empty ? <span>No data for this range</span> : null}
+        {!loading && !failed && !empty && delta ? (
+          <StatDelta delta={delta} fallbackTone="direction" />
         ) : null}
-        {footer ? <div className="mt-3 text-xs text-muted-foreground">{footer}</div> : null}
-      </CardContent>
+        {!loading && !failed && !empty && footer ? <span>{footer}</span> : null}
+      </div>
     </Card>
   );
 }

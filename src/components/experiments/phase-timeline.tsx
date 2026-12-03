@@ -13,6 +13,7 @@ import { StatusPill } from "@/components/status-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { phasesApi } from "@/lib/api";
 import type { PhaseFinalStatus } from "@/lib/api/phases";
 import type { RuleRef } from "@/lib/experiment-draft";
@@ -368,7 +369,11 @@ function FaultEvents({ phaseId, now }: { phaseId: string; now?: number }) {
       onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
     >
       <summary className={cn(SECTION, "cursor-pointer select-none")}>Fault events</summary>
-      {faults.isLoading ? <p className="mt-1 text-xs text-muted-foreground">Loading…</p> : null}
+      {faults.isLoading ? (
+        <div className="mt-1" aria-busy="true">
+          <Skeleton lines={2} />
+        </div>
+      ) : null}
       {faults.isError ? (
         <p className="mt-1 text-xs text-status-down">Couldn't load fault events.</p>
       ) : null}

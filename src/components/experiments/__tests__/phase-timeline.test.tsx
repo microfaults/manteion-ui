@@ -324,4 +324,51 @@ describe("PhaseTimeline", () => {
       expect(within(row("baseline")).queryByText("accelerated")).toBeNull();
     });
   });
+
+  it("shows a skeleton, never Loading results…, while a phase's results load", async () => {
+    vi.mocked(experimentsApi.getPhaseResults).mockImplementation(() => new Promise(() => {}));
+    const exp = experiment([
+      phase({
+        id: "ph-baseline",
+        name: "baseline",
+        position: 0,
+        status: "completed",
+        started_at: "2026-06-01T00:00:00Z",
+        completed_at: "2026-06-01T00:05:00Z",
+      }),
+    ]);
+    render(
+      wrap(<PhaseTimeline experiment={exp} rules={RULES} onPhaseAction={() => {}} now={NOW} />),
+    );
+    const baseline = row("baseline");
+    await waitFor(() => expect(baseline.querySelector("[aria-busy='true']")).toBeTruthy());
+    expect(within(baseline).queryByText(/Loading/)).toBeNull();
+  });
+
+  it("shows a skeleton while fault events load", async () => {
+    vi.mocked(phasesApi.getPhaseFaults).mockImplementation(() => new Promise(() => {}));
+    const exp = experiment([
+      phase({
+        id: "ph-baseline",
+        name: "baseline",
+        position: 0,
+        status: "completed",
+        started_at: "2026-06-01T00:00:00Z",
+        completed_at: "2026-06-01T00:05:00Z",
+      }),
+    ]);
+    render(
+      wrap(<PhaseTimeline experiment={exp} rules={RULES} onPhaseAction={() => {}} now={NOW} />),
+    );
+    const baseline = row("baseline");
+    await within(baseline).findByText("104.6");
+    const details = within(baseline)
+      .getByText("Fault events")
+      .closest("details") as HTMLDetailsElement;
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    await waitFor(() => expect(phasesApi.getPhaseFaults).toHaveBeenCalledWith("ph-baseline"));
+    expect(details.querySelector("[aria-busy='true']")).toBeTruthy();
+    expect(within(details).queryByText(/Loading/)).toBeNull();
+  });
 });
