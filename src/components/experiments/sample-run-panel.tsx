@@ -48,9 +48,16 @@ export function SampleRunPanel({
   const phases = [...experiment.phases].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   const metrics = usePhasesMetrics(experiment.id, phases);
   const complete = experiment.status === "completed";
+  // Provenance of what is on the chart now: the completed phases. While the
+  // run is in flight, phases already replayed from the recording are not
+  // simulated, so the badge shows only once a generated number is drawn.
+  const done = phases.filter((p) => p.status === "completed");
+  const simulated = done.length > 0 && phasesProvenance(done.map((p) => p.id)) !== "recorded";
+  // The date, the caption and the summary speak for the whole run, so they
+  // wait until every phase has completed from the recording.
   const recorded =
     phases.length > 0 &&
-    phases.every((p) => p.status === "completed") &&
+    done.length === phases.length &&
     phasesProvenance(phases.map((p) => p.id)) === "recorded";
 
   const faultPhase = phases.find((p) => p.rule_ids.length > 0);
@@ -99,7 +106,7 @@ export function SampleRunPanel({
           ? SAMPLE_RUN_COPY.replayCaption(phases.length, seconds)
           : undefined
       }
-      simulated={!recorded}
+      simulated={simulated}
       phases={compared}
       height={220}
     />
@@ -127,7 +134,18 @@ export function SampleRunPanel({
       {summary ? (
         <Card className="grid gap-3 p-4">
           <h2 className="text-heading">{SAMPLE_RUN_COPY.summaryTitle}</h2>
-          <p className="max-w-[760px] text-sm">{summary}</p>
+          <p className="max-w-[760px] text-sm">
+            {summary.map((part, i) =>
+              typeof part === "string" ? (
+                part
+              ) : (
+                // biome-ignore lint/suspicious/noArrayIndexKey: fixed sentence order
+                <span key={i} className="font-mono text-mono">
+                  {part.service}
+                </span>
+              ),
+            )}
+          </p>
           <div>
             <h3 className="text-label text-muted-foreground">{SAMPLE_RUN_COPY.nextSteps}</h3>
             <ul className="mt-2 grid gap-1.5">

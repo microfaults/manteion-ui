@@ -67,7 +67,7 @@ describe("SAMPLE_RUN_COPY", () => {
       stepSeconds: 8,
       requests,
     });
-  const summary = SAMPLE_RUN_COPY.summary({
+  const parts = SAMPLE_RUN_COPY.summary({
     plain: "10.5 ms",
     fault: "364.9 ms",
     after: "8.4 ms",
@@ -75,6 +75,7 @@ describe("SAMPLE_RUN_COPY", () => {
     delay: "50 ms",
     service: "productcatalogservice",
   });
+  const summary = parts.map((p) => (typeof p === "string" ? p : p.service)).join("");
 
   it("builds the replay wording from its arguments", () => {
     expect(SAMPLE_RUN_COPY.replayCaption(3, 120)).toBe("3 × 120 s, replayed fast");
@@ -94,5 +95,16 @@ describe("SAMPLE_RUN_COPY", () => {
   it("speaks of the p95 tail, not every browse request", () => {
     expect(summary).toContain("make up the p95 tail");
     expect(summary).toContain("+354.4 ms");
+  });
+
+  it("marks every mention of the service so it can be set in mono", () => {
+    const marked = parts.filter((p) => typeof p !== "string");
+    expect(marked).toEqual([
+      { service: "productcatalogservice" },
+      { service: "productcatalogservice" },
+    ]);
+    expect(parts.filter((p) => typeof p === "string").join("")).not.toContain(
+      "productcatalogservice",
+    );
   });
 });

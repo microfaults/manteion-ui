@@ -40,7 +40,7 @@ import {
   TERMINAL_PHASE_STATUSES,
 } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 
 const TABS = [
   { value: "overview", label: "Overview" },
@@ -58,6 +58,12 @@ interface ExperimentDetailProps {
 export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDetailProps) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState("overview");
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // Each view opens at its top, not at the scroll position of the last one.
+  const selectTab = (next: string) => {
+    setTab(next);
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  };
   const [actionError, setActionError] = useState<string | null>(null);
 
   const experiment = useQuery({
@@ -140,9 +146,9 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
 
   if (experiment.isLoading || experiment.isError || !exp) {
     return (
-      <TabsRoot value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+      <TabsRoot value={tab} onValueChange={selectTab} className="flex min-h-0 flex-1 flex-col">
         {header()}
-        <div className="flex-1 overflow-y-auto px-6 py-6 max-nav:px-4">
+        <div ref={bodyRef} className="flex-1 overflow-y-auto px-6 py-6 max-nav:px-4">
           {experiment.isLoading ? (
             <div aria-busy="true" aria-label="Loading experiment" className="grid gap-5">
               <div className="grid gap-2">
@@ -183,12 +189,12 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
   const worst = rollup?.worst_p99_us != null ? formatLatencyMs(rollup.worst_p99_us / 1000) : null;
 
   return (
-    <TabsRoot value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+    <TabsRoot value={tab} onValueChange={selectTab} className="flex min-h-0 flex-1 flex-col">
       {header(
         <StatusPill {...experimentStatusPill(exp.status)} />,
         <ExperimentActions experiment={exp} rules={rules} onDeleted={onDeleted} />,
       )}
-      <div className="flex-1 overflow-y-auto px-6 py-6 max-nav:px-4">
+      <div ref={bodyRef} className="flex-1 overflow-y-auto px-6 py-6 max-nav:px-4">
         {actionError ? <p className="mb-3 text-xs text-status-down">{actionError}</p> : null}
 
         <TabsContent value="overview" className="mt-0 grid gap-5">

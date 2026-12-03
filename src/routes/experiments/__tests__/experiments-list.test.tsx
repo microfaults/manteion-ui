@@ -79,4 +79,16 @@ describe("Experiments list", () => {
     const cells = [...(row?.querySelectorAll("td") ?? [])];
     expect(cells.filter((c) => c.className.includes("max-nav:hidden"))).toHaveLength(5);
   });
+
+  it("shows skeleton rows while experiments load, never a bare Loading…", async () => {
+    vi.mocked(experimentsApi.listExperiments).mockImplementation(() => new Promise(() => {}));
+    const Page = Route.options.component as React.ComponentType;
+    renderWithRouter(<Page />);
+    const header = await screen.findByRole("columnheader", { name: "Experiment" });
+    const rows = (header.closest("table") as HTMLElement).querySelectorAll(
+      "tbody tr[aria-hidden=true]",
+    );
+    expect(rows.length).toBe(3);
+    expect(screen.queryByText(/Loading/)).toBeNull();
+  });
 });

@@ -19,12 +19,13 @@ import { baselinePhase } from "@/lib/phase-metrics";
 import { experimentStatusPill } from "@/lib/status-kinds";
 import { cn, formatDurationMs, formatRelative } from "@/lib/utils";
 
-/** Columns a list drops below the nav breakpoint (900px): it keeps its
- *  identifying column and its status; the rest is one tap away. */
-const HIDE = "max-nav:hidden";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useMemo } from "react";
+
+/** Columns a list drops below the nav breakpoint (900px): it keeps its
+ *  identifying column and its status; the rest is one tap away. */
+const HIDE = "max-nav:hidden";
 
 export const Route = createFileRoute("/experiments/")({
   component: ExperimentsPage,

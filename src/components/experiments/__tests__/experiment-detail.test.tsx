@@ -588,6 +588,20 @@ describe("ExperimentDetail", () => {
     await vi.waitFor(() => expect(phases.getAttribute("aria-selected")).toBe("true"));
   });
 
+  it("opens each view at its top, not at the last view's scroll position", async () => {
+    renderWithRouter(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />);
+    const panel = await screen.findByRole("tabpanel");
+    const body = panel.parentElement as HTMLElement;
+    body.scrollTop = 400;
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Phases" }), { button: 0 });
+    await vi.waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Phases" }).getAttribute("aria-selected")).toBe(
+        "true",
+      ),
+    );
+    expect(body.scrollTop).toBe(0);
+  });
+
   it("prints the error rate with the chart's one percent format", async () => {
     vi.mocked(experimentsApi.getExperimentResults).mockResolvedValue({
       ...(await experimentsApi.getExperimentResults("exp-1")),
@@ -746,6 +760,62 @@ describe("ExperimentDetail", () => {
         "/phases/ph-sample-latency",
         "/phases/ph-sample-plain-end",
       ]);
+    });
+
+    it("sets the service name in mono in the summary", async () => {
+      for (const p of DONE.phases) engine.recorded.add(p.id);
+      await renderSample();
+      const heading = await screen.findByRole("heading", { name: "What you just saw" });
+      const card = heading.closest(".rounded-lg") as HTMLElement;
+      await vi.waitFor(() => expect(card.textContent).toContain("adding 50 ms"));
+      const names = within(card).getAllByText("productcatalogservice");
+      expect(names).toHaveLength(2);
+      for (const n of names) expect(n.className).toContain("font-mono");
+    });
+
+    it("never labels recorded figures simulated while the run is in flight", async () => {
+      const MIDRUN: Experiment = {
+        ...DONE,
+        status: "running",
+        completed_at: undefined,
+        phases: DONE.phases.map((p, i) =>
+          i === 0
+            ? p
+            : i === 1
+              ? { ...p, status: "running", completed_at: undefined }
+              : { ...p, status: "pending", started_at: undefined, completed_at: undefined },
+        ),
+      };
+      engine.recorded.add(DONE.phases[0]?.id ?? "");
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue(MIDRUN);
+      renderWithRouter(<ExperimentDetail experimentId={DONE.id} onDeleted={() => {}} />);
+      const chart = await screen.findByRole("img", { name: /^Browse p95/ });
+      await vi.waitFor(() => expect(chart.getAttribute("aria-label")).toContain("10.5 ms"));
+      const panel = chart.closest("[data-testid=sample-run-panel]") as HTMLElement;
+      expect(within(panel).queryByText("Simulated")).toBeNull();
+      // The date, the caption and the summary wait for the whole run.
+      expect(within(panel).queryByText(/Recorded on/)).toBeNull();
+      expect(screen.queryByRole("heading", { name: "What you just saw" })).toBeNull();
+    });
+
+    it("shows no badge before any phase has finished", async () => {
+      const PLANNED: Experiment = {
+        ...DONE,
+        status: "planned",
+        started_at: undefined,
+        completed_at: undefined,
+        phases: DONE.phases.map((p) => ({
+          ...p,
+          status: "pending",
+          started_at: undefined,
+          completed_at: undefined,
+        })),
+      };
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue(PLANNED);
+      renderWithRouter(<ExperimentDetail experimentId={DONE.id} onDeleted={() => {}} />);
+      const chart = await screen.findByRole("img", { name: /^Browse p95/ });
+      const panel = chart.closest("[data-testid=sample-run-panel]") as HTMLElement;
+      expect(within(panel).queryByText("Simulated")).toBeNull();
     });
 
     it("labels a modified sample simulated and shows no summary", async () => {

@@ -23,13 +23,14 @@ import { phaseDurationMs } from "@/lib/phase-metrics";
 import { phaseStatusPill } from "@/lib/status-kinds";
 import { cn, formatDurationMs, formatRelative } from "@/lib/utils";
 
-/** Columns a list drops below the nav breakpoint (900px): it keeps its
- *  identifying column and its status; the rest is one tap away. */
-const HIDE = "max-nav:hidden";
 import { ACTIVE_PHASE_STATUSES, type PhaseListItem, type PhaseStatus } from "@/types/api";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+
+/** Columns a list drops below the nav breakpoint (900px): it keeps its
+ *  identifying column and its status; the rest is one tap away. */
+const HIDE = "max-nav:hidden";
 
 const STATUS_FILTERS: { value: "all" | "active" | PhaseStatus; label: string }[] = [
   { value: "all", label: "all statuses" },

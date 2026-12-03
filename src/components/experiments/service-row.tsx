@@ -29,17 +29,6 @@ const PILL: Record<StatusKind, StatusPillKind> = {
   stopped: "stopped",
 };
 
-/** Status order for service lists: down first, healthy last. */
-export const SERVICE_STATUS_ORDER: Record<StatusKind, number> = {
-  down: 0,
-  degraded: 1,
-  unknown: 2,
-  stopped: 3,
-  running: 4,
-  complete: 5,
-  healthy: 6,
-};
-
 /**
  * One service in a compact list: a plain StatusPill glyph (its word visually
  * hidden and read before the name), the full service name in mono, a

@@ -73,7 +73,9 @@ export const SAMPLE_RUN_COPY = {
       o.requests ? ` Each journey makes several requests: ${o.requests} in all.` : ""
     }`,
   summaryTitle: "What you just saw",
-  /** One paragraph from the three recorded p95 values and their change. */
+  /** One paragraph from the three recorded p95 values and their change, in
+   *  parts: plain text, and `{ service }` wherever the service is named, so
+   *  the panel can set the name in mono. */
   summary: (o: {
     plain: string;
     fault: string;
@@ -81,8 +83,13 @@ export const SAMPLE_RUN_COPY = {
     change: string;
     delay: string;
     service: string;
-  }) =>
-    `With no fault, browse p95 was ${o.plain}. With the rule adding ${o.delay} at ${o.service}, it was ${o.fault}, a change of ${o.change}. After the rule was removed it came back to ${o.after}. The product and cart pages, which make up the p95 tail, call ${o.service} about seven times each, so p95 pays the added delay about seven times over.`,
+  }): ReadonlyArray<string | { service: string }> => [
+    `With no fault, browse p95 was ${o.plain}. With the rule adding ${o.delay} at `,
+    { service: o.service },
+    `, it was ${o.fault}, a change of ${o.change}. After the rule was removed it came back to ${o.after}. The product and cart pages, which make up the p95 tail, call `,
+    { service: o.service },
+    " about seven times each, so p95 pays the added delay about seven times over.",
+  ],
   nextSteps: "Next steps",
   measuredLink: "The same figures on the landing page",
   ruleLink: (name: string) => `The rule: ${name}`,

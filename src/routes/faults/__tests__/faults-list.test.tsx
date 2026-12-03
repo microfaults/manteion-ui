@@ -203,4 +203,13 @@ describe("Faults list", () => {
       dir: "asc",
     });
   });
+
+  it("says it couldn't load faults when the list fails, never an empty list", async () => {
+    vi.mocked(faultsApi.listFaultSpecs).mockRejectedValueOnce(new Error("network down"));
+    renderFaults();
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText("Couldn't load faults")).toBeTruthy();
+    expect(screen.queryByText("No faults yet.")).toBeNull();
+    expect(screen.queryByText(/Loading/)).toBeNull();
+  });
 });

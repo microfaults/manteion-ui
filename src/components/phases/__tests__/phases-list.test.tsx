@@ -88,4 +88,15 @@ describe("PhasesList", () => {
     const shown = heads.filter((h) => !h.className.includes("max-nav:hidden"));
     expect(shown.map((h) => h.textContent)).toEqual(["Phase", "Status"]);
   });
+
+  it("shows skeleton rows while phases load, never a bare Loading…", async () => {
+    vi.mocked(phasesApi.listPhases).mockImplementation(() => new Promise(() => {}));
+    renderWithRouter(<PhasesList />);
+    const header = await screen.findByRole("columnheader", { name: /^Phase/ });
+    const rows = (header.closest("table") as HTMLElement).querySelectorAll(
+      "tbody tr[aria-hidden=true]",
+    );
+    expect(rows.length).toBe(3);
+    expect(screen.queryByText(/Loading/)).toBeNull();
+  });
 });

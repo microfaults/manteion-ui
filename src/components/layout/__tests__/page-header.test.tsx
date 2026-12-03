@@ -81,32 +81,41 @@ describe("PageHeader", () => {
     expect(screen.getByRole("tablist", { name: "Views" })).toBeTruthy();
   });
 
-  it("keeps at least 14rem for the title below 900px and lets the actions wrap", async () => {
+  it("never cuts the title below 900px: the meta and actions wrap first", async () => {
+    // The sample run's id: 26 mono characters beside a status pill.
     renderWithRouter(
       <PageHeader
-        title="wf-browse-catalog"
+        title="exp-sample-catalog-latency"
         mono
-        crumbs={[{ label: "Workflows", to: "/workflows" }]}
-        meta={<span>k6</span>}
+        crumbs={[{ label: "Experiments", to: "/experiments" }]}
+        meta={<span>Completed</span>}
         actions={<button type="button">Delete</button>}
       />,
     );
-    const h1 = await screen.findByRole("heading", { level: 1, name: "wf-browse-catalog" });
+    const h1 = await screen.findByRole("heading", { level: 1, name: "exp-sample-catalog-latency" });
     const header = h1.closest("header") as HTMLElement;
     const group = h1.closest("[data-part=title-group]") as HTMLElement;
-    // Narrow: the header wraps and the title group keeps a 14rem basis.
+    // Narrow: the header wraps, and the title group's basis is the title's
+    // own width, so the pill and the button drop to a second row rather than
+    // squeezing it.
     expect(header.className).toContain("max-nav:flex-wrap");
     expect(header.className).toContain("max-nav:h-auto");
-    expect(group.className).toContain("max-nav:flex-[1_1_14rem]");
-    // The meta and the actions are their own flex items, so they can drop to
-    // a second row instead of squeezing the title.
+    expect(group.className).toContain("max-nav:flex-[1_1_auto]");
+    expect(group.className).not.toContain("14rem");
+    // A title longer than the whole row wraps instead of ending in "…".
+    expect(h1.className).toContain("max-nav:whitespace-normal");
+    expect(h1.className).toContain("max-nav:[overflow-wrap:anywhere]");
+    // The meta and the actions are their own flex items, so they can wrap.
     const actions = screen
       .getByRole("button", { name: "Delete" })
       .closest("[data-part=actions]") as HTMLElement;
     expect(actions.parentElement).toBe(header);
     expect(group.contains(actions)).toBe(false);
-    expect(screen.getByText("k6").closest("[data-part=meta]")?.parentElement).toBe(header);
-    // Wide: one 56px row, unchanged.
+    const meta = screen.getByText("Completed").closest("[data-part=meta]") as HTMLElement;
+    expect(meta.parentElement).toBe(header);
+    expect(group.contains(meta)).toBe(false);
+    // Wide: one 56px row, the title truncating first, unchanged.
     expect(header.className).toContain("h-topbar");
+    expect(h1.className).toContain("truncate");
   });
 });

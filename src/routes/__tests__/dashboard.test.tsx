@@ -263,6 +263,40 @@ describe("Dashboard", () => {
     expect(document.body.textContent).not.toMatch(/33\.90/);
     vi.mocked(fetchDashboardPrometheusBundle).mockReset();
   });
+
+  describe("loading, empty and error states", () => {
+    it("shows skeleton rows in both panels while they load, never a bare Loading…", async () => {
+      vi.mocked(experimentsApi.listExperimentsLenient).mockImplementationOnce(
+        () => new Promise(() => {}),
+      );
+      vi.mocked(servicesApi.listSDKInstances).mockImplementationOnce(() => new Promise(() => {}));
+      renderDashboard();
+      const table = await screen.findByRole("table", { name: "Recent experiments" });
+      expect(table.parentElement?.getAttribute("aria-busy")).toBe("true");
+      expect(table.querySelectorAll("tbody tr")).toHaveLength(3);
+      const services = await screen.findByRole("list", { name: "Loading services" });
+      expect(services.getAttribute("aria-busy")).toBe("true");
+      expect(within(services).getAllByRole("listitem")).toHaveLength(4);
+      expect(within(table).queryByText(/Loading/)).toBeNull();
+      expect(within(services).queryByText(/Loading/)).toBeNull();
+    });
+
+    it("says there are no experiments yet when the list is empty", async () => {
+      renderDashboard();
+      const table = await screen.findByRole("table", { name: "Recent experiments" });
+      expect(await within(table).findByText("No experiments yet.")).toBeTruthy();
+      expect(within(table).queryByRole("alert")).toBeNull();
+    });
+
+    it("says it couldn't load experiments when the list fails", async () => {
+      vi.mocked(experimentsApi.listExperimentsLenient).mockRejectedValueOnce(new Error("down"));
+      renderDashboard();
+      const table = await screen.findByRole("table", { name: "Recent experiments" });
+      const alert = await within(table).findByRole("alert");
+      expect(within(alert).getByText("Couldn't load experiments")).toBeTruthy();
+      expect(within(table).queryByText("No experiments yet.")).toBeNull();
+    });
+  });
 });
 
 function experiment(id: string, status: Experiment["status"]): Experiment {

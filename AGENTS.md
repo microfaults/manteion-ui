@@ -58,7 +58,7 @@ All `VITE_*` variables are baked into the bundle at build time.
 - The browser queries Prometheus directly, not through manteion: `src/lib/prometheus.ts` fetches `VITE_PROMETHEUS_URL` (default `http://localhost:9091`); in dev `/prometheus/api/*` is proxied to `127.0.0.1:9091`.
 - `docs/ops/` (ssh tunnels and `kubectl port-forward` on vm1) and the README links into it target the retired VM1; read them as history.
 - `VITE_GRAFANA_URL` turns on Grafana links; `VITE_GRAFANA_EMBED=true` embeds panels and needs `allow_embedding` on the Grafana side. `VITE_DEFAULT_ENV` and `VITE_OPERATOR` are display defaults.
-- `VITE_SITE_URL` (set in `.env.demo`) is the public demo's absolute URL. `vite.config.ts` adds the Open Graph and Twitter tags, pointing at `public/og-image.png` (a 1200 × 630 capture of the landing page's first screen), only to a mock build with it set; operator builds get none. Recapture the image when the landing page's first screen changes.
+- `VITE_SITE_URL` (set in `.env.demo`) is the public demo's absolute URL. `vite.config.ts` adds the Open Graph and Twitter tags built by `src/lib/social-meta.ts` (unit-tested), pointing at `public/og-image.png` (a 1200 × 630 capture of the landing page's first screen), only to a mock build with it set; operator builds get none. Recapture the image when the landing page's first screen changes.
 
 ## Where the code misleads
 

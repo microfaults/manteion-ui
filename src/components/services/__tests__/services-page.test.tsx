@@ -110,4 +110,32 @@ describe("ServicesPage", () => {
     const cells = rowOf("cart-sdk-j7k8l").querySelectorAll("td");
     expect([...cells].filter((c) => c.className.includes("max-nav:hidden"))).toHaveLength(2);
   });
+
+  it("shows skeleton rows while the instances load, never a bare Loading…", async () => {
+    vi.mocked(servicesApi.listSDKInstances).mockImplementation(() => new Promise(() => {}));
+    renderWithRouter(<ServicesPage />);
+    const header = await screen.findByRole("columnheader", { name: /instance/i });
+    const table = header.closest("table") as HTMLElement;
+    expect(table.getAttribute("aria-busy")).toBe("true");
+    expect(table.querySelectorAll("tbody tr").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Loading/)).toBeNull();
+  });
+
+  it("shows a skeleton panel for a selected id while the list loads", async () => {
+    vi.mocked(servicesApi.listSDKInstances).mockImplementation(() => new Promise(() => {}));
+    renderWithRouter(<ServicesPage />, "/?selected=frontend-sdk-a1b2c");
+    expect(await screen.findByRole("heading", { name: "frontend-sdk-a1b2c" })).toBeTruthy();
+    await waitFor(() => expect(document.querySelector("[aria-busy=true].grid")).not.toBeNull());
+    expect(screen.queryByText("Instance not found")).toBeNull();
+    expect(servicesApi.getSDKInstance).not.toHaveBeenCalled();
+  });
+
+  it("keeps the instance panel when the list fails, so a known id still opens", async () => {
+    vi.mocked(servicesApi.listSDKInstances).mockRejectedValue(new Error("network down"));
+    renderWithRouter(<ServicesPage />, "/?selected=frontend-sdk-a1b2c");
+    await waitFor(() =>
+      expect(servicesApi.getSDKInstance).toHaveBeenCalledWith("frontend-sdk-a1b2c"),
+    );
+    expect(screen.queryByText("Instance not found")).toBeNull();
+  });
 });
