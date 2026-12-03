@@ -1,5 +1,5 @@
 import { ExperimentDetail } from "@/components/experiments/experiment-detail";
-import { Topbar } from "@/components/layout/topbar";
+import { PageHeader } from "@/components/layout/topbar";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/experiments/$experimentId")({
@@ -11,7 +11,11 @@ function ExperimentDetailPage() {
   const navigate = useNavigate();
   return (
     <>
-      <Topbar breadcrumbs={[{ label: "Experiments", to: "/experiments" }, experimentId]} />
+      <PageHeader
+        title={experimentId}
+        crumbs={[{ label: "Experiments", to: "/experiments" }]}
+        mono
+      />
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <ExperimentDetail
           experimentId={experimentId}

@@ -152,7 +152,9 @@ describe("ExperimentDetail", () => {
         />,
       ),
     );
-    expect(await screen.findByRole("heading", { name: "checkout-p99-isolation" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "checkout-p99-isolation" }),
+    ).toBeTruthy();
     expect(screen.getByText("Running")).toBeTruthy();
     expect(await screen.findByText("43.4k")).toBeTruthy();
     expect(screen.getByText("0.21%")).toBeTruthy();

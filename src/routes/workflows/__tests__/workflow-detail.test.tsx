@@ -38,7 +38,13 @@ describe("Workflow detail delete", () => {
   it("asks in a dialog instead of window.confirm, then deletes", async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, "confirm");
-    await user.click(await renderPage());
+    const deleteButton = await renderPage();
+    // The id is the page's one h1; the workflow's name is a level below.
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      WORKFLOW.id,
+    ]);
+    expect(document.title).toBe(`${WORKFLOW.id} · Manteion`);
+    await user.click(deleteButton);
 
     const dialog = screen.getByRole("alertdialog", { name: `Delete workflow "${WORKFLOW.id}"?` });
     expect(dialog.textContent).toContain("This cannot be undone.");

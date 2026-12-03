@@ -36,8 +36,12 @@ function renderEditor() {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
-  render(<FaultEditor faultId={SPEC.id} onSaved={vi.fn()} onDeleted={onDeleted} />, { wrapper });
-  return { onDeleted };
+  const onClose = vi.fn();
+  render(
+    <FaultEditor faultId={SPEC.id} onSaved={vi.fn()} onDeleted={onDeleted} onClose={onClose} />,
+    { wrapper },
+  );
+  return { onDeleted, onClose };
 }
 
 describe("FaultEditor delete", () => {

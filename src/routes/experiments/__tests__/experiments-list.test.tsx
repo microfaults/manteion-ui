@@ -55,6 +55,10 @@ describe("Experiments list", () => {
     renderWithRouter(<Page />);
     expect((await screen.findAllByText("browse-nodeport")).length).toBeGreaterThan(0);
     expect(screen.queryByText(new RegExp(WF_ID))).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      "Experiments",
+    ]);
+    expect(document.title).toBe("Experiments · Manteion");
   });
 
   it("makes each phase pill a link to its phase, named by the pill", async () => {

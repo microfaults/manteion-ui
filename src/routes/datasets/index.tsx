@@ -1,4 +1,4 @@
-import { Topbar } from "@/components/layout/topbar";
+import { PageHeader } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -44,9 +44,9 @@ function DatasetsPage() {
 
   return (
     <>
-      <Topbar
-        breadcrumbs={["Datasets"]}
-        action={
+      <PageHeader
+        title="Datasets"
+        actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="size-4" />
             New dataset
@@ -54,13 +54,10 @@ function DatasetsPage() {
         }
       />
       <div className="flex-1 overflow-y-auto px-6 py-6">
-        <div className="mb-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Datasets</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Named pools of rows that fill a workflow&apos;s{" "}
-            <code className="font-mono">{"{{data.*}}"}</code> variables at run time.
-          </p>
-        </div>
+        <p className="mb-1 text-sm text-muted-foreground">
+          Named pools of rows that fill a workflow&apos;s{" "}
+          <code className="font-mono">{"{{data.*}}"}</code> variables at run time.
+        </p>
 
         <div className="mb-4 mt-6 flex max-w-md items-center gap-2">
           <div className="relative w-full">

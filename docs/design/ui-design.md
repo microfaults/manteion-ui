@@ -194,7 +194,11 @@ Built to the Manteion design system on shadcn, Radix and Tailwind token keys (`s
 | **Card** | default | Padding 24, border `border`, radius 8. Slots: header / content / footer. |
 | **StatCard** | default / delta-positive / delta-negative | Label + 30px number + optional delta pill. Used on Dashboard + experiment overview. |
 | **Table** | default | Head row `h-12`, body row `h-12`. Left-align text, right-align numbers, mono for latencies. |
-| **Sidebar item** | default / active / section-label | Active = blue 2px left border + `sidebar-accent` row. |
+| **AppShell** (`layout/shell.tsx`, `sidebar.tsx`, `sidebar-item.tsx`) | sidebar / rail / drawer | A fixed frame: the window never scrolls, each page body does. Sidebar 240px, a 56px icon rail on request; below 900px an app bar and a Radix Dialog drawer. |
+| **Sidebar item** | default / active; rail | Router link with `aria-current="page"`; active = `sidebar-accent` row and a 2px `sidebar-primary` bar. In the rail the glyph alone, named by `aria-label` and a tooltip. |
+| **PageHeader** (`layout/topbar.tsx`) | crumbs, mono title, meta, actions, tab band | 56px and sticky. The environment, then ancestors, then the page's only `h1`; sets the document title. Below 900px a back link replaces the crumbs. |
+| **ListDetail**, **DetailPanel** (`layout/list-detail.tsx`) | split / overlay / full | List and panel scroll on their own. Split from 1200px, an overlay at 900–1199px (non-modal Radix Dialog), full screen below 900px (modal). Escape and the close button close it; focus returns to the row. |
+| **DemoNotice** (`layout/demo-notice.tsx`) | bar / card; compact | Mock build only. An `info` glyph, never a status dot; no dismiss control. Every word in `layout/demo-copy.ts` (`DEMO_COPY`, `simulated` and `live` sets). |
 | **Tabs** | default | Underline tabs. Used on experiment detail (Overview / Phases / Decomposition / Logs). |
 | **Latency histogram sparkline** | default | 80×24 inline sparkline of latency p50/p95/p99. |
 
@@ -206,9 +210,11 @@ Tabular figures are not set on the body (Inter's tabular feature widens the hyph
 
 ### 7.1 App shell
 
-- **Sidebar (black, 240×viewport).** Top-left product mark. Environment switcher. Three grouped sections per §3.
-- **Topbar (white, 56h, 1px bottom border).** Breadcrumb on the left, primary action button on the right.
-- **Main (white, fluid).** 24 padding all around. `max-w-7xl` center when wider than 1440.
+- **Sidebar.** 240px with the mark, `Manteion`, the environment and the nav sections. It collapses to a 56px icon rail on request, with the button in its foot or the `[` key (ignored while typing); the choice is remembered in `localStorage` under `manteion:sidebar-collapsed`.
+- **Below 900px.** An app bar with a menu button, the mark and the page title replaces the sidebar; the menu opens the sidebar as a drawer (Radix Dialog, focus trapped). Escape, the backdrop, the close button or a nav item closes it, and focus returns to the menu button.
+- **PageHeader.** 56px and sticky on every page: `online-boutique / ancestors / title`, the title being the page's only `h1` (object pages show their id in mono). It sets the document title to `<title> · Manteion` (`Page not found · Manteion` for unknown paths; the landing page stays `Manteion`). Below 900px a back link to the nearest ancestor replaces the crumbs.
+- **List and detail.** Rules, Faults and Services use ListDetail: the panel sits beside the list from 1200px, slides over it at 900–1199px and fills the area under the page header below 900px. The open item is the `selected` search param (`new` for a draft), so a reload or a shared link reopens it and Back closes it. Escape or the close button closes the panel and focus returns to the row. A `selected` id that names nothing shows a not-found state with Clear selection.
+- **DemoNotice.** Mock build only: one line above every console page (label, detail, About link; the detail drops below 640px) and a card on the landing page at `/#about`. Every word lives in `src/components/layout/demo-copy.ts`.
 
 ### 7.2 Dashboard
 

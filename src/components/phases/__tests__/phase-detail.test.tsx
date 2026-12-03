@@ -160,7 +160,9 @@ describe("PhaseDetail", () => {
 
   it("renders a running phase: position in its experiment, time-based progress, live workflow row, faults in effect, run timeline, results placeholder, and stop with a status", async () => {
     renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
-    expect(await screen.findByRole("heading", { name: "isolation-productcatalog" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "isolation-productcatalog" }),
+    ).toBeTruthy();
     expect(await screen.findByText(/phase 2 of 3 in/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "checkout-p99-isolation" }).getAttribute("href")).toBe(
       "/experiments/exp-1",

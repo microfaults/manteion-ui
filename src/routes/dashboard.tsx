@@ -1,4 +1,4 @@
-import { Topbar } from "@/components/layout/topbar";
+import { PageHeader } from "@/components/layout/topbar";
 import { ObservabilityCard } from "@/components/observability-card";
 import { MetricRangeSelector } from "@/components/observability/metric-range-selector";
 import { PrometheusErrorBanner } from "@/components/observability/prometheus-error-banner";
@@ -128,7 +128,7 @@ function DashboardPage() {
 
   return (
     <>
-      <Topbar breadcrumbs={["Dashboard"]} />
+      <PageHeader title="Dashboard" />
 
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <p className="-mt-2 mb-6 max-w-2xl text-sm text-muted-foreground">

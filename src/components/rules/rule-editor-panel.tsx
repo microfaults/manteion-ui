@@ -1,14 +1,12 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DetailPanel } from "@/components/layout/list-detail";
 import { RuleBuilder } from "@/components/rule-builder";
 import { FaultSpecPicker } from "@/components/rules/fault-spec-picker";
 import {
   fieldStack,
-  panelChrome,
   panelFooter,
   panelFooterRight,
   panelFooterRow,
-  panelHeader,
-  panelTitle,
 } from "@/components/rules/rule-editor.styles";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
@@ -99,11 +97,23 @@ interface RuleEditorPanelProps {
   ruleId: string | null;
   isNew: boolean;
   onSaved: (rule: Rule) => void;
+  /** Also clears a selection that names no rule. */
   onDeleted: () => void;
+  onClose: () => void;
 }
 
-export function RuleEditorPanel({ ruleId, isNew, onSaved, onDeleted }: RuleEditorPanelProps) {
-  const { data: existing, isLoading } = useQuery({
+export function RuleEditorPanel({
+  ruleId,
+  isNew,
+  onSaved,
+  onDeleted,
+  onClose,
+}: RuleEditorPanelProps) {
+  const {
+    data: existing,
+    isLoading,
+    isError,
+  } = useQuery({
     queryKey: ["rule", ruleId],
     queryFn: () => rulesApi.getRule(ruleId as string),
     enabled: !isNew && ruleId !== null,
@@ -111,9 +121,27 @@ export function RuleEditorPanel({ ruleId, isNew, onSaved, onDeleted }: RuleEdito
 
   if (!isNew && isLoading) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        Loading…
-      </div>
+      <DetailPanel title={ruleId} back="Rules" onClose={onClose}>
+        <p className="text-sm text-muted-foreground">Loading…</p>
+      </DetailPanel>
+    );
+  }
+
+  // A shared link after the demo reset, or Back to a deleted rule: never an
+  // editable blank form.
+  if (!isNew && isError) {
+    return (
+      <DetailPanel title={ruleId} back="Rules" onClose={onClose}>
+        <div className="flex flex-col items-center gap-3 py-8 text-center">
+          <p className="text-sm font-semibold">Rule not found</p>
+          <p className="text-xs text-muted-foreground">
+            No rule exists for id <code className="font-mono">{ruleId}</code>.
+          </p>
+          <Button variant="outline" size="sm" onClick={onDeleted}>
+            Clear selection
+          </Button>
+        </div>
+      </DetailPanel>
     );
   }
 
@@ -125,6 +153,7 @@ export function RuleEditorPanel({ ruleId, isNew, onSaved, onDeleted }: RuleEdito
       existing={existing}
       onSaved={onSaved}
       onDeleted={onDeleted}
+      onClose={onClose}
     />
   );
 }
@@ -135,12 +164,14 @@ function RuleEditorForm({
   existing,
   onSaved,
   onDeleted,
+  onClose,
 }: {
   isNew: boolean;
   ruleId: string | null;
   existing: Rule | undefined;
   onSaved: (rule: Rule) => void;
   onDeleted: () => void;
+  onClose: () => void;
 }) {
   const qc = useQueryClient();
   const initAst = useMemo(() => initialAstFromRule(existing), [existing]);
@@ -247,18 +278,76 @@ function RuleEditorForm({
     },
   });
 
+  const footer = (
+    <div className={panelFooter()}>
+      {issues.length > 0 && (
+        <ul className="space-y-0.5 text-[11px] leading-normal text-muted-foreground">
+          {issues.map((i) => (
+            <li key={`${i.field}:${i.message}`}>{i.message}</li>
+          ))}
+        </ul>
+      )}
+      {save.isError && (
+        <p className="text-xs text-destructive">
+          {save.error instanceof Error ? save.error.message : "Save failed."}
+        </p>
+      )}
+      <div className={panelFooterRow()}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:bg-destructive-muted hover:text-destructive"
+          disabled={isNew || del.isPending}
+          onClick={() => {
+            del.reset();
+            setConfirmDelete(true);
+          }}
+        >
+          Delete
+        </Button>
+        <ConfirmDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          title="Delete this rule?"
+          description={`Removes ${name || ruleId}. This cannot be undone.`}
+          confirmLabel="Delete rule"
+          destructive
+          pending={del.isPending}
+          error={del.isError ? describeApiError(del.error) : undefined}
+          onConfirm={() => del.mutate()}
+        />
+        <div className={panelFooterRight()}>
+          <Button variant="outline" size="sm" disabled>
+            Test push
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => save.mutate()}
+            disabled={save.isPending || issues.length > 0}
+          >
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className={panelChrome()}>
-      <div className={panelHeader()}>
-        <h2 className={panelTitle()}>{isNew ? "New rule" : name || ruleId}</h2>
-        <div className="flex items-center gap-2">
+    <DetailPanel
+      title={isNew ? "New rule" : name || ruleId}
+      subtitle={isNew ? undefined : ruleId}
+      back="Rules"
+      onClose={onClose}
+      actions={
+        <div className="flex items-center gap-2 pr-1">
           <Label htmlFor="panel-enabled" className="text-xs text-muted-foreground">
             Enabled
           </Label>
           <Switch id="panel-enabled" checked={enabled} onCheckedChange={setEnabled} />
         </div>
-      </div>
-
+      }
+      footer={footer}
+    >
       <div className={fieldStack()}>
         <Field label="Name">
           <Input
@@ -400,58 +489,6 @@ function RuleEditorForm({
           </div>
         </details>
       </div>
-
-      <div className={panelFooter()}>
-        {issues.length > 0 && (
-          <ul className="space-y-0.5 text-[11px] leading-normal text-muted-foreground">
-            {issues.map((i) => (
-              <li key={`${i.field}:${i.message}`}>{i.message}</li>
-            ))}
-          </ul>
-        )}
-        {save.isError && (
-          <p className="text-xs text-destructive">
-            {save.error instanceof Error ? save.error.message : "Save failed."}
-          </p>
-        )}
-        <div className={panelFooterRow()}>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-destructive hover:bg-destructive-muted hover:text-destructive"
-            disabled={isNew || del.isPending}
-            onClick={() => {
-              del.reset();
-              setConfirmDelete(true);
-            }}
-          >
-            Delete
-          </Button>
-          <ConfirmDialog
-            open={confirmDelete}
-            onOpenChange={setConfirmDelete}
-            title="Delete this rule?"
-            description={`Removes ${name || ruleId}. This cannot be undone.`}
-            confirmLabel="Delete rule"
-            destructive
-            pending={del.isPending}
-            error={del.isError ? describeApiError(del.error) : undefined}
-            onConfirm={() => del.mutate()}
-          />
-          <div className={panelFooterRight()}>
-            <Button variant="outline" size="sm" disabled>
-              Test push
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => save.mutate()}
-              disabled={save.isPending || issues.length > 0}
-            >
-              {save.isPending ? "Saving…" : "Save"}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </DetailPanel>
   );
 }

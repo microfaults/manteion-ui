@@ -1,65 +1,55 @@
-import type * as React from "react";
-
+import { Tooltip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { Link } from "@tanstack/react-router";
+import type { LucideIcon } from "lucide-react";
 
 export interface SidebarItemProps {
-  /** Icon element (e.g. a 16px lucide glyph). */
-  icon?: React.ReactNode;
-  label: React.ReactNode;
+  to: string;
+  label: string;
+  icon: LucideIcon;
   active?: boolean;
-  /** Render as an uppercase section heading instead of a nav row. */
-  sectionLabel?: boolean;
-  onClick?: () => void;
-  style?: React.CSSProperties;
+  /** The rail: the glyph alone, named by aria-label and a tooltip. */
+  collapsed?: boolean;
+  /** Called after a click, e.g. to close the drawer. */
+  onNavigate?: () => void;
 }
 
-/**
- * Nav row for the black sidebar — active = blue left accent bar.
- *
- * When `sectionLabel` is set, renders an uppercase section heading instead of
- * an interactive nav row.
- */
+/** A sidebar nav row: the active page has a 2px bar on its left edge. */
 export function SidebarItem({
-  icon,
+  to,
   label,
-  active,
-  sectionLabel,
-  onClick,
-  style,
+  icon: Icon,
+  active = false,
+  collapsed = false,
+  onNavigate,
 }: SidebarItemProps) {
-  if (sectionLabel) {
-    return (
-      <div
-        style={style}
-        className="px-3 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-sidebar-muted"
-      >
-        {label}
-      </div>
-    );
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
+  const link = (
+    <Link
+      to={to}
       aria-current={active ? "page" : undefined}
-      style={style}
+      aria-label={collapsed ? label : undefined}
+      onClick={onNavigate}
       className={cn(
-        "relative flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background min-h-11 sm:min-h-0",
-        active
-          ? "bg-sidebar-accent text-sidebar-foreground"
-          : "text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground",
+        "relative flex h-8 w-full items-center gap-3 rounded-md px-3 text-body text-sidebar-muted no-underline transition-colors duration-fast ease-standard hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:outline-offset-[-2px] max-nav:min-h-target-touch [@media(pointer:coarse)]:min-h-target-touch",
+        active && "bg-sidebar-accent font-medium text-sidebar-foreground",
+        collapsed && "mx-auto h-9 w-9 justify-center px-0",
       )}
     >
-      {active && (
+      {active ? (
         <span
-          aria-hidden
-          className="absolute left-0 top-0 h-full w-0.5 rounded-r bg-sidebar-primary"
+          aria-hidden="true"
+          className="absolute inset-y-1.5 left-0 w-0.5 rounded-r-[2px] bg-sidebar-primary"
         />
-      )}
-      {icon != null && <span className="flex shrink-0 items-center">{icon}</span>}
-      <span className="truncate">{label}</span>
-    </button>
+      ) : null}
+      <Icon aria-hidden="true" className="size-4 shrink-0" />
+      {collapsed ? null : <span className="truncate">{label}</span>}
+    </Link>
+  );
+  if (!collapsed) return link;
+  return (
+    <Tooltip content={label} side="right">
+      {link}
+    </Tooltip>
   );
 }
 SidebarItem.displayName = "SidebarItem";

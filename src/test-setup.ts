@@ -16,4 +16,10 @@ if (typeof Element !== "undefined") {
   if (!proto.scrollIntoView) proto.scrollIntoView = () => {};
 }
 
+// The router restores scroll after each navigation; jsdom's window.scrollTo
+// only logs "Not implemented".
+if (typeof window !== "undefined") {
+  window.scrollTo = () => {};
+}
+
 export {};
