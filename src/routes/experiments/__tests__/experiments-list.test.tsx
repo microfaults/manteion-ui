@@ -56,4 +56,11 @@ describe("Experiments list", () => {
     expect((await screen.findAllByText("browse-nodeport")).length).toBeGreaterThan(0);
     expect(screen.queryByText(new RegExp(WF_ID))).toBeNull();
   });
+
+  it("makes each phase pill a link to its phase, named by the pill", async () => {
+    const Page = Route.options.component as React.ComponentType;
+    renderWithRouter(<Page />);
+    const link = await screen.findByRole("link", { name: "baseline, completed" });
+    expect(link.getAttribute("href")).toBe("/phases/ph-1");
+  });
 });

@@ -1,19 +1,20 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { faultsApi, rulesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import type { FaultSpecInput } from "@/lib/api/faults";
-import { cn } from "@/lib/utils";
 import type { FaultCategory, FaultSpec, Rule } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { CatalogParamFields, Field, NetworkEnvelopeFields } from "./config-fields";
+import { CatalogParamFields, NetworkEnvelopeFields } from "./config-fields";
 import {
   type NetworkEnvelopeState,
   type ParamValues,
@@ -209,7 +210,7 @@ export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="latency-250-jitter"
-            className="font-mono"
+            mono
           />
         </Field>
 
@@ -227,45 +228,34 @@ export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
           </Tabs>
         </div>
 
-        {/* Sub-type radio — rendered from the fault catalog */}
-        <div className="space-y-2">
-          <Label className="text-xs font-medium">{categoryLabel} fault</Label>
-          {catalogQuery.isLoading ? (
-            <p className="text-xs text-muted-foreground">Loading fault catalog…</p>
-          ) : catalogQuery.isError ? (
-            <p className="text-xs text-destructive">
-              Could not load the fault catalog (
-              <code className="font-mono">GET /api/v1/faults/catalog</code>).
-            </p>
-          ) : (
-            <RadioGroup
+        {/* Fault type — a Select built from the fault catalog */}
+        {catalogQuery.isLoading || catalogQuery.isError ? (
+          <div className="space-y-1.5">
+            <Label className="text-label">{categoryLabel} fault</Label>
+            {catalogQuery.isLoading ? (
+              <p className="text-xs text-muted-foreground">Loading fault catalog…</p>
+            ) : (
+              <p className="text-xs text-destructive">
+                Could not load the fault catalog (
+                <code className="font-mono">GET /api/v1/faults/catalog</code>).
+              </p>
+            )}
+          </div>
+        ) : (
+          <Field label={`${categoryLabel} fault`} help={entry?.description}>
+            <Select
+              mono
               value={faultType}
               onValueChange={handleTypeChange}
-              className="gap-0 divide-y divide-border rounded-md border border-border"
-            >
-              {subtypeOptions.map((opt) => (
-                <label
-                  key={opt.fault_type}
-                  htmlFor={`fe-type-${opt.fault_type}`}
-                  className={cn(
-                    "flex cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors",
-                    faultType === opt.fault_type ? "bg-muted/60" : "hover:bg-muted/30",
-                  )}
-                >
-                  <RadioGroupItem
-                    id={`fe-type-${opt.fault_type}`}
-                    value={opt.fault_type}
-                    className="mt-0.5 shrink-0"
-                  />
-                  <div>
-                    <p className="text-sm font-medium leading-tight">{opt.fault_type}</p>
-                    <p className="text-xs text-muted-foreground">{opt.description}</p>
-                  </div>
-                </label>
-              ))}
-            </RadioGroup>
-          )}
-        </div>
+              options={subtypeOptions.map((o) => ({
+                value: o.fault_type,
+                label: o.fault_type,
+                description: o.description,
+                mono: true,
+              }))}
+            />
+          </Field>
+        )}
 
         {/* Network envelope (network category only) */}
         {entry?.network_required ? (
@@ -310,19 +300,16 @@ export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
         </div>
 
         {/* Description */}
-        <div className="space-y-1.5">
-          <Label htmlFor="fe-desc" className="text-xs font-medium">
-            Description
-          </Label>
-          <textarea
+        <Field label="Description" htmlFor="fe-desc">
+          <Textarea
             id="fe-desc"
+            mono={false}
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Human-readable notes about this fault primitive…"
-            className="w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
           />
-        </div>
+        </Field>
 
         {/* Used by rules */}
         {!isNew && (

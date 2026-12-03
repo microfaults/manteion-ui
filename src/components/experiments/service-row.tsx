@@ -55,7 +55,7 @@ export function ServiceRow({
       )}
       style={style}
     >
-      <StatusDot status={status ?? "unknown"} />
+      <StatusDot status={status ?? "unknown"} label={false} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm text-foreground">{name}</div>
         {subtitle ? <div className="truncate text-xs text-muted-foreground">{subtitle}</div> : null}

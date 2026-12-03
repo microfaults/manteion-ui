@@ -55,7 +55,7 @@ describe("FaultEditor delete", () => {
     await screen.findByDisplayValue("latency-250ms");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialog = screen.getByRole("dialog", { name: "Delete this fault spec?" });
+    const dialog = screen.getByRole("alertdialog", { name: "Delete this fault spec?" });
     expect(dialog.textContent).toContain("latency-250ms");
     expect(faultsApi.deleteFaultSpec).not.toHaveBeenCalled();
 
@@ -74,7 +74,7 @@ describe("FaultEditor delete", () => {
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Delete fault spec" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Delete this fault spec?" });
+    const dialog = screen.getByRole("alertdialog", { name: "Delete this fault spec?" });
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
       "manteion answered 409: spec is used by rule-001",
     );
@@ -86,7 +86,7 @@ describe("FaultEditor delete", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
+    expect(within(screen.getByRole("alertdialog")).queryByRole("alert")).toBeNull();
   });
 
   it("does not delete when the dialog is cancelled", async () => {
@@ -96,8 +96,52 @@ describe("FaultEditor delete", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(faultsApi.deleteFaultSpec).not.toHaveBeenCalled();
     expect(onDeleted).not.toHaveBeenCalled();
+  });
+});
+
+describe("FaultEditor fault type", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(faultsApi.getFaultCatalog).mockResolvedValue([
+      {
+        category: "inline",
+        fault_type: "latency",
+        description: "Adds a fixed delay before the handler runs",
+        network_required: false,
+        params: [{ name: "delay", type: "duration", required: true, default: "250ms" }],
+      },
+      {
+        category: "inline",
+        fault_type: "hang",
+        description: "Holds the request until it times out",
+        network_required: false,
+        params: [{ name: "hang_for", type: "duration", required: true, default: "5s" }],
+      },
+    ]);
+    vi.mocked(faultsApi.getFaultSpec).mockResolvedValue(SPEC);
+    vi.mocked(rulesApi.listRules).mockResolvedValue([]);
+  });
+
+  it("picks the fault type from the Select, each type with its description", async () => {
+    const user = userEvent.setup();
+    renderEditor();
+    await screen.findByDisplayValue("latency-250ms");
+    const type = await screen.findByRole("combobox", { name: "Inline fault" });
+    expect(type.textContent).toBe("latency");
+    // The chosen type's description is the field's help.
+    expect(screen.getByText("Adds a fixed delay before the handler runs")).toBeTruthy();
+    expect(screen.getByLabelText(/delay/)).toBeTruthy();
+
+    await user.click(type);
+    const hang = screen.getByRole("option", { name: "hang" });
+    expect(within(hang).getByText("Holds the request until it times out")).toBeTruthy();
+    await user.click(hang);
+
+    expect(screen.getByRole("combobox", { name: "Inline fault" }).textContent).toBe("hang");
+    expect(await screen.findByRole("textbox", { name: /hang for/ })).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: /^delay/ })).toBeNull();
   });
 });

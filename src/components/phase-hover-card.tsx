@@ -1,8 +1,10 @@
 import { MetricsGrid } from "@/components/experiments/phase-row-results";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/status-pill";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { TextLink } from "@/components/ui/link";
 import { experimentsApi } from "@/lib/api";
 import { type PhaseMetrics, phaseProgress } from "@/lib/phase-metrics";
+import { phaseStatusPill } from "@/lib/status-kinds";
 import { useFinalRefetch } from "@/lib/use-final-refetch";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
 import { formatDurationMs } from "@/lib/utils";
@@ -13,7 +15,6 @@ import {
   type PhaseSummary,
 } from "@/types/api";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
 interface PhaseHoverCardProps {
@@ -31,19 +32,6 @@ interface PhaseHoverCardProps {
   defaultOpen?: boolean;
   children: ReactNode;
 }
-
-const statusBadgeVariant: Record<
-  PhaseStatus,
-  "default" | "secondary" | "outline" | "status-healthy" | "status-degraded" | "status-down"
-> = {
-  pending: "secondary",
-  running: "default",
-  paused: "status-degraded",
-  draining: "status-degraded",
-  completed: "status-healthy",
-  failed: "status-down",
-  skipped: "outline",
-};
 
 /**
  * Fetches the phase summary only while the card is open. Experiment lists
@@ -84,9 +72,9 @@ export function PhaseHoverCard({
   const baselineP99Us = baselinePhase?.id === phaseId ? undefined : base.metrics?.p99_us;
 
   return (
-    <HoverCard open={open} onOpenChange={setOpen} openDelay={80} closeDelay={120}>
+    <HoverCard open={open} onOpenChange={setOpen}>
       <HoverCardTrigger asChild>{children}</HoverCardTrigger>
-      <HoverCardContent className="w-96" side="top" align="start" sideOffset={6}>
+      <HoverCardContent className="w-[300px]">
         <PhaseSummaryContent
           experimentId={experimentId}
           phase={phase}
@@ -100,8 +88,8 @@ export function PhaseHoverCard({
   );
 }
 
-const SECTION_LABEL =
-  "text-[10px] leading-normal font-semibold uppercase tracking-wider text-muted-foreground";
+const SECTION = "mt-2 grid gap-1 border-t border-border pt-2";
+const SECTION_LABEL = "font-mono text-mono-label uppercase text-muted-foreground";
 
 /** Presentational body of the hover card — pure render of a PhaseSummary
  *  plus optional derived metrics (the backend keeps results off the phase). */
@@ -125,32 +113,27 @@ export function PhaseSummaryContent({
 
   return (
     <>
-      <div className="flex items-start justify-between gap-2">
-        <div className="font-mono text-sm font-medium">{phase}</div>
-        <Badge variant={statusBadgeVariant[status]} dot={status !== "pending"}>
-          {status}
-        </Badge>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="min-w-0 truncate font-mono text-mono-value font-medium">{phase}</div>
+        <StatusPill {...phaseStatusPill(status)} />
       </div>
 
-      {summary?.frozen_services.length ? (
-        <div className="mt-3">
-          <div className={SECTION_LABEL}>Services frozen (cache-box)</div>
-          <ul className="mt-1 space-y-0.5">
-            {summary.frozen_services.map((fs) => (
-              <li key={fs.service} className="font-mono text-xs">
-                {fs.service} <span className="text-muted-foreground">· {fs.mode}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
+      {metrics ? (
+        <MetricsGrid metrics={metrics} baselineP99Us={baselineP99Us} phaseId={summary?.id} />
+      ) : status === "pending" ? (
+        <p className="text-small text-muted-foreground">Not run yet.</p>
+      ) : null}
+
+      {status === "failed" && summary?.failure_reason ? (
+        <p className="mt-2 text-small text-status-down">{summary.failure_reason}</p>
       ) : null}
 
       {summary?.rule_ids.length ? (
-        <div className="mt-3">
-          <div className={SECTION_LABEL}>Rules attached</div>
-          <ul className="mt-1 flex flex-wrap gap-1">
+        <div className={SECTION}>
+          <div className={SECTION_LABEL}>Rules applied</div>
+          <ul className="flex flex-wrap gap-1">
             {summary.rule_ids.map((id) => (
-              <li key={id} className="rounded-sm border border-border px-1.5 font-mono text-xs">
+              <li key={id} className="font-mono text-mono-value text-mono">
                 {id}
               </li>
             ))}
@@ -158,34 +141,36 @@ export function PhaseSummaryContent({
         </div>
       ) : null}
 
-      {metrics ? (
-        <div className="mt-3">
-          <MetricsGrid metrics={metrics} baselineP99Us={baselineP99Us} phaseId={summary?.id} />
+      {summary?.frozen_services.length ? (
+        <div className={SECTION}>
+          <div className={SECTION_LABEL}>Frozen services</div>
+          <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1 text-small">
+            {summary.frozen_services.map((fs) => (
+              <div key={fs.service} className="contents">
+                <dt className="text-muted-foreground">{fs.mode}</dt>
+                <dd className="text-right font-mono text-mono">{fs.service}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
-      ) : status === "pending" ? (
-        <p className="mt-3 text-xs italic text-muted-foreground">Not run yet.</p>
-      ) : null}
-
-      {status === "failed" && summary?.failure_reason ? (
-        <p className="mt-3 text-xs text-status-down">{summary.failure_reason}</p>
       ) : null}
 
       {progress ? (
-        <div className="mt-2 text-[11px] text-muted-foreground">
-          {inFlight ? "elapsed" : "duration"} · {formatDurationMs(progress.elapsedMs)}
-          {inFlight && progress.plannedMs != null
-            ? ` / ${formatDurationMs(progress.plannedMs)}`
-            : ""}
-        </div>
+        <dl className={`${SECTION} grid-cols-[max-content_minmax(0,1fr)] gap-x-3 text-small`}>
+          <dt className="text-muted-foreground">{inFlight ? "Elapsed" : "Duration"}</dt>
+          <dd className="text-right font-mono text-mono">
+            {formatDurationMs(progress.elapsedMs)}
+            {inFlight && progress.plannedMs != null
+              ? ` / ${formatDurationMs(progress.plannedMs)}`
+              : ""}
+          </dd>
+        </dl>
       ) : null}
 
-      <div className="mt-3 flex items-center justify-end border-t border-border pt-2 text-xs">
-        <a
-          href={`/experiments/${experimentId}`}
-          className="inline-flex items-center gap-1 text-primary hover:underline"
-        >
-          Open experiment <ArrowRight className="size-3" aria-hidden />
-        </a>
+      <div className="mt-2 flex justify-end border-t border-border pt-2">
+        <TextLink variant="standalone" arrow href={`/experiments/${experimentId}`}>
+          Open experiment
+        </TextLink>
       </div>
     </>
   );

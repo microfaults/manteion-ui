@@ -55,12 +55,24 @@ const twMerge = extendTailwindMerge({
       ],
       duration: [{ duration: ["fast", "base", "slow"] }],
       ease: [{ ease: ["standard"] }],
+      animate: [{ animate: ["shimmer"] }],
     },
   },
 });
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
+}
+
+/** Cut a long value in the middle, keeping both ends:
+ *  middle("exp-4f2a1c9e", 9) → "exp-…1c9e". Values at or under `max`, or
+ *  with no `max`, come back unchanged. */
+export function middle(value: string, max?: number): string {
+  if (!max || value.length <= max) return value;
+  const keep = max - 1;
+  const head = Math.ceil(keep / 2);
+  const tail = Math.floor(keep / 2);
+  return `${value.slice(0, head)}…${value.slice(value.length - tail)}`;
 }
 
 /** Format a count + noun. 1 → "1 rule", 2 → "2 rules". */

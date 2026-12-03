@@ -1,12 +1,7 @@
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import type { FaultCatalogEntry, FaultParamSpec } from "@/types/api";
 import {
@@ -64,8 +59,7 @@ export function CatalogParamFields({ entry, values, onChange }: CatalogParamFiel
 }
 
 function paramLabel(param: FaultParamSpec): string {
-  const pretty = param.name.replace(/_/g, " ");
-  return param.required ? `${pretty} *` : pretty;
+  return param.name.replace(/_/g, " ");
 }
 
 function ParamInput({
@@ -80,25 +74,30 @@ function ParamInput({
   const id = `fe-param-${param.name}`;
   if (param.type === "enum") {
     return (
-      <Field label={paramLabel(param)} htmlFor={id} hint={param.description}>
-        <Select value={String(value)} onValueChange={(v) => onChange(v)}>
-          <SelectTrigger id={id}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {(param.enum ?? []).map((opt) => (
-              <SelectItem key={opt} value={opt}>
-                {opt}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <Field
+        label={paramLabel(param)}
+        required={param.required}
+        htmlFor={id}
+        help={param.description}
+      >
+        <Select
+          id={id}
+          mono
+          value={String(value)}
+          onValueChange={(v) => onChange(v)}
+          options={param.enum ?? []}
+        />
       </Field>
     );
   }
   if (param.type === "int" || param.type === "float") {
     return (
-      <Field label={paramLabel(param)} htmlFor={id} hint={param.description}>
+      <Field
+        label={paramLabel(param)}
+        required={param.required}
+        htmlFor={id}
+        help={param.description}
+      >
         <Input
           id={id}
           type="number"
@@ -111,13 +110,18 @@ function ParamInput({
   }
   // duration | string
   return (
-    <Field label={paramLabel(param)} htmlFor={id} hint={param.description}>
+    <Field
+      label={paramLabel(param)}
+      required={param.required}
+      htmlFor={id}
+      help={param.description}
+    >
       <Input
         id={id}
         value={String(value)}
         onChange={(e) => onChange(e.target.value)}
         placeholder={param.type === "duration" ? "250ms" : undefined}
-        className="font-mono"
+        mono
       />
     </Field>
   );
@@ -162,31 +166,26 @@ export function NetworkEnvelopeFields({ value, onChange }: NetworkEnvelopeFields
   return (
     <div className="space-y-3">
       <p className="text-xs font-medium text-muted-foreground">Network envelope</p>
-      <Field label="Target *" htmlFor="fe-net-target" hint="Logical upstream service name">
+      <Field label="Target *" htmlFor="fe-net-target" help="Logical upstream service name">
         <Input
           id="fe-net-target"
           value={value.target}
           onChange={(e) => onChange({ target: e.target.value })}
           placeholder="productcatalogservice"
-          className="font-mono"
+          mono
         />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Direction" htmlFor="fe-net-dir">
           <Select
+            id="fe-net-dir"
+            mono
             value={value.direction || "downstream"}
             onValueChange={(v) => onChange({ direction: v as "upstream" | "downstream" })}
-          >
-            <SelectTrigger id="fe-net-dir">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="upstream">upstream</SelectItem>
-              <SelectItem value="downstream">downstream</SelectItem>
-            </SelectContent>
-          </Select>
+            options={["upstream", "downstream"]}
+          />
         </Field>
-        <Field label="Scope (0–1)" htmlFor="fe-net-scope" hint="Fraction of connections; 0 = all">
+        <Field label="Scope (0–1)" htmlFor="fe-net-scope" help="Fraction of connections; 0 = all">
           <Input
             id="fe-net-scope"
             type="number"
@@ -198,30 +197,6 @@ export function NetworkEnvelopeFields({ value, onChange }: NetworkEnvelopeFields
           />
         </Field>
       </div>
-    </div>
-  );
-}
-
-// ─── Field helper ────────────────────────────────────────────────────
-
-export function Field({
-  label,
-  htmlFor,
-  hint,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={htmlFor} className="text-xs font-medium">
-        {label}
-      </Label>
-      {children}
-      {hint ? <p className="text-[11px] leading-normal text-muted-foreground">{hint}</p> : null}
     </div>
   );
 }

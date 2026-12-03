@@ -40,7 +40,7 @@ describe("Workflow detail delete", () => {
     const confirm = vi.spyOn(window, "confirm");
     await user.click(await renderPage());
 
-    const dialog = screen.getByRole("dialog", { name: `Delete workflow "${WORKFLOW.id}"?` });
+    const dialog = screen.getByRole("alertdialog", { name: `Delete workflow "${WORKFLOW.id}"?` });
     expect(dialog.textContent).toContain("This cannot be undone.");
     expect(workflowsApi.deleteWorkflow).not.toHaveBeenCalled();
 
@@ -57,7 +57,7 @@ describe("Workflow detail delete", () => {
     await user.click(await renderPage());
     await user.click(screen.getByRole("button", { name: "Delete workflow" }));
 
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
       "manteion answered 409: in use by a planned experiment",
     );
@@ -68,14 +68,14 @@ describe("Workflow detail delete", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
+    expect(within(screen.getByRole("alertdialog")).queryByRole("alert")).toBeNull();
   });
 
   it("does not delete when the dialog is cancelled", async () => {
     const user = userEvent.setup();
     await user.click(await renderPage());
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(workflowsApi.deleteWorkflow).not.toHaveBeenCalled();
   });
 });

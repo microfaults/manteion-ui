@@ -1,6 +1,7 @@
 import { FaultSpecPicker } from "@/components/rules/fault-spec-picker";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type React from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -19,7 +20,8 @@ function wrap(ui: React.ReactNode) {
 }
 
 describe("FaultSpecPicker", () => {
-  it("renders a native select with options when the list is populated", async () => {
+  it("renders the Select with the catalog's specs", async () => {
+    const user = userEvent.setup();
     vi.mocked(faultsApi.listFaultSpecs).mockResolvedValue([
       {
         id: "spec-1",
@@ -31,9 +33,10 @@ describe("FaultSpecPicker", () => {
       },
     ]);
     render(wrap(<FaultSpecPicker value="" onChange={() => {}} />));
-    await waitFor(() => expect(screen.getByLabelText("Fault spec")).toBeTruthy());
-    expect(screen.getByText("Pick a fault spec…")).toBeTruthy();
-    expect(screen.getByText("inline:latency · p99-latency")).toBeTruthy();
+    const trigger = await screen.findByRole("combobox", { name: "Fault spec" });
+    expect(trigger.textContent).toBe("Pick a fault spec…");
+    await user.click(trigger);
+    expect(screen.getByRole("option", { name: "inline:latency · p99-latency" })).toBeTruthy();
   });
 
   it("points at the Faults page when the catalog is loaded and empty", async () => {

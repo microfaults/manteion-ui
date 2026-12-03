@@ -3,23 +3,23 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 export interface TextareaProps extends React.ComponentProps<"textarea"> {
-  /** Red border + aria-invalid to signal a validation error. */
+  /** Destructive edge and `aria-invalid`. */
   invalid?: boolean;
-  /** JetBrains Mono (default true) — for rule JSON / DSL / rego. */
+  /** JetBrains Mono on the sunken well (default true) — for rule JSON, DSL,
+   *  rego. Pass false for prose. */
   mono?: boolean;
 }
 
 const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
-  ({ className, invalid, mono = true, "aria-invalid": ariaInvalid, ...props }, ref) => {
+  ({ className, invalid, mono = true, spellCheck, "aria-invalid": ariaInvalid, ...props }, ref) => {
     return (
       <textarea
         ref={ref}
         aria-invalid={invalid ? true : ariaInvalid}
+        spellCheck={mono ? false : spellCheck}
         className={cn(
-          "flex min-h-[80px] w-full rounded-md border border-input bg-surface-sunken px-3 py-2 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
-          mono && "font-mono",
-          invalid &&
-            "border-destructive focus-visible:ring-destructive aria-[invalid=true]:border-destructive",
+          "block min-h-[88px] w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-body text-foreground placeholder:text-muted-foreground transition-colors duration-fast ease-standard hover:border-muted-foreground focus-visible:border-ring focus-visible:outline-offset-1 aria-[invalid=true]:border-destructive disabled:cursor-not-allowed disabled:opacity-50",
+          mono && "bg-surface-sunken font-mono text-mono-value text-mono [tab-size:2]",
           className,
         )}
         {...props}

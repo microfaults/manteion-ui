@@ -3,39 +3,29 @@
  * cards from the results rollup, and Overview / Phases / Observability tabs.
  * Polls every 5 s while running — the cadence expctl uses in production.
  */
+
 import { ExperimentActions } from "@/components/experiments/experiment-actions";
 import { latencyDecimals, phasesProvenance } from "@/components/experiments/phase-row-results";
 import { type PhaseAction, PhaseTimeline } from "@/components/experiments/phase-timeline";
 import { GrafanaPanel } from "@/components/observability/grafana-panel";
 import { StatCard } from "@/components/stat-card";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/status-pill";
 import { Tabs } from "@/components/ui/tabs";
 import { experimentsApi, phasesApi, rulesApi, workflowsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { IS_MOCK } from "@/lib/env";
 import type { RuleRef } from "@/lib/experiment-draft";
 import { type GrafanaMetric, grafanaDashboardUrl, grafanaPanelSrc } from "@/lib/grafana";
+import { experimentStatusPill } from "@/lib/status-kinds";
 import { formatCount, formatDurationMs, formatLatencyUs, formatRelative } from "@/lib/utils";
 import {
   ACTIVE_PHASE_STATUSES,
   type Experiment,
-  type ExperimentStatus,
   type PhaseSummary,
   TERMINAL_PHASE_STATUSES,
 } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-
-const statusBadge: Record<
-  ExperimentStatus,
-  "secondary" | "default" | "status-healthy" | "status-down" | "outline"
-> = {
-  planned: "secondary",
-  running: "default",
-  completed: "status-healthy",
-  failed: "status-down",
-  cancelled: "outline",
-};
 
 const TABS = [
   { value: "overview", label: "Overview" },
@@ -149,16 +139,13 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-semibold">{exp.name}</h1>
-            <Badge variant={statusBadge[exp.status]} dot={exp.status === "running"}>
-              {exp.status}
-            </Badge>
+            <StatusPill {...experimentStatusPill(exp.status)} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {exp.description ? `${exp.description} · ` : ""}
             {exp.created_by ? `created by ${exp.created_by} · ` : ""}
-            {exp.started_at
-              ? `started ${formatRelative(exp.started_at)}`
-              : `created ${formatRelative(exp.created_at)}`}
+            {exp.started_at ? "started " : "created "}
+            <span className="tabular-nums">{formatRelative(exp.started_at || exp.created_at)}</span>
           </p>
           {exp.hypothesis ? (
             <p className="mt-1 text-sm">
@@ -260,7 +247,7 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
                     : "—"}
               </dd>
               <dt className="text-muted-foreground">Created</dt>
-              <dd>{formatRelative(exp.created_at)}</dd>
+              <dd className="tabular-nums">{formatRelative(exp.created_at)}</dd>
             </dl>
           </div>
           <div className="rounded-lg border border-border bg-card p-4 text-sm">
@@ -284,7 +271,7 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
                   {formatCount(rollup.total_request_count)}
                 </dd>
                 <dt className="text-muted-foreground">Computed</dt>
-                <dd>{formatRelative(rollup.computed_at)}</dd>
+                <dd className="tabular-nums">{formatRelative(rollup.computed_at)}</dd>
               </dl>
             ) : (
               <p className="mt-2 text-xs text-muted-foreground">

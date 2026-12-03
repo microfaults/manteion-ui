@@ -1,7 +1,9 @@
 import { NewExperimentWizard } from "@/components/experiments/new-experiment-wizard";
 import type { WorkflowSummary } from "@/lib/workflow-types";
+import { pickOption } from "@/test-utils/select";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -55,7 +57,8 @@ const RUNNING = {
   ],
 };
 
-const fieldValue = (el: HTMLElement) => (el as HTMLInputElement | HTMLSelectElement).value;
+/** What a Select's trigger shows: the chosen option's label. */
+const selectText = (el: HTMLElement) => el.textContent;
 const isDisabled = (el: HTMLElement) => (el as HTMLButtonElement).disabled;
 
 function wrap(ui: React.ReactNode) {
@@ -118,7 +121,7 @@ describe("NewExperimentWizard", () => {
     render(wrap(<NewExperimentWizard onCreated={onCreated} onCancel={onCancel} />));
     await toPlanStep();
     await waitFor(() =>
-      expect(fieldValue(screen.getByLabelText(/auto-plan workflow/i))).toBe("wf-checkout"),
+      expect(selectText(screen.getByLabelText(/auto-plan workflow/i))).toBe("checkout-burst"),
     );
     fireEvent.click(screen.getByRole("switch", { name: /auto-plan phases/i }));
     const names = screen
@@ -132,7 +135,7 @@ describe("NewExperimentWizard", () => {
     ]);
     // isolation-productcatalog freezes the other targeted service and carries productcatalog's rule
     const iso = screen.getByRole("region", { name: /phase 2: isolation-productcatalog/i });
-    expect(fieldValue(within(iso).getByLabelText("Service"))).toBe("cartservice");
+    expect(selectText(within(iso).getByLabelText("Service"))).toBe("cartservice");
     expect(within(iso).getByText("hang-catalog")).toBeTruthy();
   });
 
@@ -140,7 +143,7 @@ describe("NewExperimentWizard", () => {
     render(wrap(<NewExperimentWizard onCreated={onCreated} onCancel={onCancel} />));
     await toPlanStep();
     await waitFor(() =>
-      expect(fieldValue(screen.getByLabelText(/auto-plan workflow/i))).toBe("wf-checkout"),
+      expect(selectText(screen.getByLabelText(/auto-plan workflow/i))).toBe("checkout-burst"),
     );
     fireEvent.click(screen.getByRole("switch", { name: /auto-plan phases/i }));
     const preflight = screen.getByRole("complementary", { name: /preflight/i });
@@ -154,6 +157,7 @@ describe("NewExperimentWizard", () => {
   });
 
   it("creates the experiment from a manual plan and reports it; Create & start also starts it", async () => {
+    const user = userEvent.setup();
     render(wrap(<NewExperimentWizard onCreated={onCreated} onCancel={onCancel} />));
     await toPlanStep("manual-plan");
     await screen.findByRole("button", { name: /add phase/i });
@@ -162,15 +166,15 @@ describe("NewExperimentWizard", () => {
     fireEvent.change(within(phase).getByLabelText(/phase 1 name/i), {
       target: { value: "baseline" },
     });
-    fireEvent.change(within(phase).getByLabelText("Workflow"), {
-      target: { value: "wf-checkout" },
-    });
+    await pickOption(user, within(phase).getByLabelText("Workflow"), "checkout-burst");
     fireEvent.change(within(phase).getByLabelText("VUs"), { target: { value: "25" } });
     const preflight = screen.getByRole("complementary", { name: /preflight/i });
     expect(await within(preflight).findByText(/no services touched/i)).toBeTruthy();
     expect(within(preflight).getByText(/no datasets referenced/i)).toBeTruthy();
     // pick a dataset for the row → the phase's "Datasets needed" chip and the preflight follow
-    fireEvent.change(within(phase).getByLabelText("Dataset"), { target: { value: "ds-users" } });
+    // The row starts on zeus's own dataset, whose value is empty.
+    expect(selectText(within(phase).getByLabelText("Dataset"))).toBe("zeus default");
+    await pickOption(user, within(phase).getByLabelText("Dataset"), "users-10k");
     expect(
       within(screen.getByLabelText(/datasets needed by baseline/i)).getByText("users-10k"),
     ).toBeTruthy();
@@ -216,11 +220,27 @@ describe("NewExperimentWizard", () => {
     await toPlanStep();
     await screen.findByRole("button", { name: /add phase/i });
     fireEvent.click(screen.getByRole("button", { name: /add phase/i }));
-    fireEvent.change(screen.getByLabelText("Workflow"), { target: { value: "wf-checkout" } });
+    await pickOption(userEvent.setup(), screen.getByLabelText("Workflow"), "checkout-burst");
     fireEvent.click(screen.getByRole("button", { name: /^create$/i }));
     expect(
       await screen.findByText(/manteion answered 400: phase workflow: vus must be > 0/i),
     ).toBeTruthy();
     expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it("adds a rule from the phase's add-rule list, which returns to its placeholder", async () => {
+    const user = userEvent.setup();
+    render(wrap(<NewExperimentWizard onCreated={onCreated} onCancel={onCancel} />));
+    await toPlanStep("rule-plan");
+    await screen.findByRole("button", { name: /add phase/i });
+    fireEvent.click(screen.getByRole("button", { name: /add phase/i }));
+    const phase = screen.getByRole("region", { name: /phase 1/i });
+    const addRule = within(phase).getByRole("combobox", { name: /add rule to/i });
+    expect(selectText(addRule)).toBe("+ add rule");
+    await pickOption(user, addRule, "hang-catalog · productcatalog");
+    expect(within(phase).getByText("hang-catalog")).toBeTruthy();
+    expect(selectText(within(phase).getByRole("combobox", { name: /add rule to/i }))).toBe(
+      "+ add rule",
+    );
   });
 });

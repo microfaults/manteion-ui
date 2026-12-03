@@ -423,9 +423,10 @@
     background-color: var(--background);
     color: var(--foreground);
     font: var(--type-body);
-    /* Inter: open 4, 6, 9 and single-storey a; tabular figures for every number */
+    /* Inter: open 4, 6, 9 and single-storey a. No tabular figures on the
+       body: Inter's tnum also widens the hyphen, so tabular-nums is set only
+       where digits must align. */
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;

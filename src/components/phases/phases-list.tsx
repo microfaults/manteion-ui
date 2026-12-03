@@ -2,11 +2,12 @@
  * Phases — the logical unit of operation (decision 2: "Runs" renamed). One
  * row per phase across every experiment, from the flat GET /api/v1/phases.
  */
+
 import { PhasePill } from "@/components/phase-pill";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -18,6 +19,7 @@ import {
 import { phasesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { phaseDurationMs } from "@/lib/phase-metrics";
+import { phaseStatusPill } from "@/lib/status-kinds";
 import { formatDurationMs, formatRelative } from "@/lib/utils";
 import { ACTIVE_PHASE_STATUSES, type PhaseListItem, type PhaseStatus } from "@/types/api";
 import { useQuery } from "@tanstack/react-query";
@@ -35,19 +37,6 @@ const STATUS_FILTERS: { value: "all" | "active" | PhaseStatus; label: string }[]
   { value: "failed", label: "failed" },
   { value: "skipped", label: "skipped" },
 ];
-
-const badgeVariant: Record<
-  PhaseStatus,
-  "secondary" | "default" | "status-degraded" | "status-healthy" | "status-down" | "outline"
-> = {
-  pending: "secondary",
-  running: "default",
-  paused: "status-degraded",
-  draining: "status-degraded",
-  completed: "status-healthy",
-  failed: "status-down",
-  skipped: "outline",
-};
 
 /** Newest activity first: in-flight phases, then by start time, then plan order. */
 export function sortPhases(items: readonly PhaseListItem[]): PhaseListItem[] {
@@ -92,19 +81,21 @@ export function PhasesList() {
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
         <Input
           aria-label="Filter phases"
-          className="h-8 w-64 text-xs"
+          size="sm"
+          className="w-64"
           placeholder="phase or experiment name"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        <NativeSelect
+        <Select
           aria-label="Status filter"
-          className="h-8 w-40 text-xs"
+          size="sm"
+          className="w-40"
           value={status}
           onChange={(e) => setStatus(e.target.value as typeof status)}
           options={STATUS_FILTERS}
         />
-        <span className="ml-auto text-xs text-muted-foreground">
+        <span className="ml-auto text-xs tabular-nums text-muted-foreground">
           {phases.data ? `${rows.length} of ${phases.data.length} phases` : ""}
         </span>
       </div>
@@ -174,9 +165,7 @@ export function PhasesList() {
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={badgeVariant[p.status]} dot={p.status !== "pending"}>
-                      {p.status}
-                    </Badge>
+                    <StatusPill {...phaseStatusPill(p.status)} />
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs">
                     {p.workflow_ids.length}

@@ -1,17 +1,11 @@
 import * as LabelPrimitive from "@radix-ui/react-label";
-import { type VariantProps, cva } from "class-variance-authority";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const labelVariants = cva(
-  "inline-flex items-center gap-1 text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
-);
-
-export interface LabelProps
-  extends React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root>,
-    VariantProps<typeof labelVariants> {
-  /** Render a destructive "*" marker after the label text. */
+export interface LabelProps extends React.ComponentPropsWithoutRef<typeof LabelPrimitive.Root> {
+  /** Adds a muted asterisk, hidden from screen readers: the control carries
+   *  `aria-required`. */
   required?: boolean;
   /** Muted trailing hint, e.g. "optional". */
   hint?: React.ReactNode;
@@ -19,14 +13,18 @@ export interface LabelProps
 
 const Label = React.forwardRef<React.ElementRef<typeof LabelPrimitive.Root>, LabelProps>(
   ({ className, children, required, hint, ...props }, ref) => (
-    <LabelPrimitive.Root ref={ref} className={cn(labelVariants(), className)} {...props}>
+    <LabelPrimitive.Root
+      ref={ref}
+      className={cn("inline-flex items-baseline gap-1 text-label text-foreground", className)}
+      {...props}
+    >
       {children}
       {required ? (
-        <span aria-hidden="true" className="text-destructive">
+        <span aria-hidden="true" className="text-muted-foreground">
           *
         </span>
       ) : null}
-      {hint ? <span className="font-normal text-muted-foreground">{hint}</span> : null}
+      {hint ? <span className="text-small font-normal text-muted-foreground">{hint}</span> : null}
     </LabelPrimitive.Root>
   ),
 );

@@ -297,7 +297,7 @@ function DashboardPage() {
                         <TableCell className="font-mono text-xs">
                           {currentPhase?.name ?? "—"}
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
+                        <TableCell className="text-xs tabular-nums text-muted-foreground">
                           {formatRelative(e.started_at)}
                         </TableCell>
                         <TableCell className="font-mono text-xs">
@@ -364,7 +364,7 @@ function DashboardPage() {
                         <span className="text-[11px] leading-normal tabular-nums text-muted-foreground">
                           {row.hint}
                         </span>
-                        <StatusDot status={row.dotStatus} />
+                        <StatusDot status={row.dotStatus} label={false} />
                       </div>
                     </li>
                   ))}

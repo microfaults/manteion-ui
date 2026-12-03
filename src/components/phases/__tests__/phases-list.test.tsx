@@ -1,7 +1,9 @@
 import { PhasesList, sortPhases } from "@/components/phases/phases-list";
 import { renderWithRouter } from "@/test-utils/render-with-router";
+import { pickOption } from "@/test-utils/select";
 import type { PhaseListItem } from "@/types/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/api", () => ({ phasesApi: { listPhases: vi.fn() } }));
@@ -64,10 +66,12 @@ describe("PhasesList", () => {
     expect(within(row).getByRole("link", { name: "checkout-p99" }).getAttribute("href")).toBe(
       "/experiments/exp-1",
     );
-    expect(within(row).getByText("running")).toBeTruthy();
-    expect(screen.getByText("4 of 4 phases")).toBeTruthy();
+    expect(within(row).getByText("Running")).toBeTruthy();
+    const counter = screen.getByText("4 of 4 phases");
+    // The counter changes in place, so its digits are tabular.
+    expect(counter.className).toContain("tabular-nums");
 
-    fireEvent.change(screen.getByLabelText("Status filter"), { target: { value: "completed" } });
+    await pickOption(userEvent.setup(), screen.getByLabelText("Status filter"), "completed");
     await waitFor(() => expect(screen.getByText("2 of 4 phases")).toBeTruthy());
     expect(screen.queryByRole("link", { name: "isolation-productcatalog" })).toBeNull();
     expect(screen.getByRole("link", { name: "baseline" })).toBeTruthy();

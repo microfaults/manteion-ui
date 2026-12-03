@@ -1,4 +1,5 @@
 import { ExperimentDetail } from "@/components/experiments/experiment-detail";
+import { byTextContent } from "@/test-utils/text";
 import type { Experiment } from "@/types/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
@@ -152,7 +153,7 @@ describe("ExperimentDetail", () => {
       ),
     );
     expect(await screen.findByRole("heading", { name: "checkout-p99-isolation" })).toBeTruthy();
-    expect(screen.getByText("running")).toBeTruthy();
+    expect(screen.getByText("Running")).toBeTruthy();
     expect(await screen.findByText("43.4k")).toBeTruthy();
     expect(screen.getByText("0.21%")).toBeTruthy();
     expect(screen.getByText("61ms")).toBeTruthy();
@@ -179,10 +180,24 @@ describe("ExperimentDetail", () => {
       computed_at: justNow,
     });
     render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));
-    expect(await screen.findByText(/started just now/)).toBeTruthy();
+    expect(await screen.findByText(byTextContent(/started just now/))).toBeTruthy();
     const computed = await screen.findByText("Computed");
     expect(computed.nextElementSibling?.textContent).toBe("just now");
     expect(screen.queryByText(/\b0s ago/)).toBeNull();
+  });
+
+  it("dates a run that has not started from its creation, label and time alike", async () => {
+    const created = new Date().toISOString();
+    vi.mocked(experimentsApi.getExperiment).mockResolvedValue({
+      ...EXPERIMENT,
+      status: "planned",
+      created_at: created,
+      started_at: "",
+    });
+    render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));
+    expect(await screen.findByText(byTextContent(/created just now/))).toBeTruthy();
+    expect(screen.queryByText(byTextContent(/started /))).toBeNull();
+    expect(screen.queryByText(byTextContent(/created —/))).toBeNull();
   });
 
   describe("the Requests card's source", () => {

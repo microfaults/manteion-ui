@@ -1,58 +1,79 @@
 import { type VariantProps, cva } from "class-variance-authority";
+import type { LucideIcon } from "lucide-react";
 import type * as React from "react";
 
-import { StatusGlyph, type StatusTone } from "@/components/status-glyph";
+import { StatusPill } from "@/components/status-pill";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-sm border border-transparent px-1.5 align-middle text-small font-medium [&_svg]:size-3 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground shadow",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        destructive: "border-transparent bg-destructive text-destructive-foreground shadow",
-        outline: "text-foreground",
-        // Status variants: the *-muted tint, the status colour for the word and
-        // the status glyph (rendered below), never colour alone.
-        "status-healthy": "border-transparent bg-status-healthy-muted text-status-healthy",
-        "status-degraded": "border-transparent bg-status-degraded-muted text-status-degraded",
-        "status-down": "border-transparent bg-status-down-muted text-status-down",
+        neutral: "bg-muted text-foreground",
+        outline: "border-border-strong text-muted-foreground",
+        primary: "bg-primary-muted text-primary",
+        destructive: "bg-destructive-muted text-destructive",
+        count:
+          "min-w-5 justify-center rounded-full bg-muted px-1 font-mono text-[11px] font-medium leading-4 text-muted-foreground",
+        simulated: "border-border-strong text-muted-foreground",
+        // shadcn's names, kept for call sites: default is primary,
+        // secondary is neutral.
+        default: "bg-primary-muted text-primary",
+        secondary: "bg-muted text-foreground",
+      },
+      mono: {
+        true: "font-mono text-[11px]",
+        false: "",
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: "neutral",
+      mono: false,
     },
   },
 );
 
-/** Status variants always lead with their glyph. */
-const statusTones: Partial<
-  Record<NonNullable<VariantProps<typeof badgeVariants>["variant"]>, StatusTone>
-> = {
+type StatusVariant = "status-healthy" | "status-degraded" | "status-down" | "status-unknown";
+
+const STATUS_KIND = {
   "status-healthy": "healthy",
   "status-degraded": "degraded",
   "status-down": "down",
-};
+  "status-unknown": "unknown",
+} as const;
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLSpanElement>,
-    VariantProps<typeof badgeVariants> {
-  /** Render a leading dot in the text colour. Status variants ignore it: they
-   *  always show their status glyph instead. */
-  dot?: boolean;
+type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]> | StatusVariant;
+
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  variant?: BadgeVariant | null;
+  /** For values and ids. */
+  mono?: boolean;
+  /** A 12px icon before the text. */
+  icon?: LucideIcon;
 }
 
-function Badge({ className, variant, dot, children, ...props }: BadgeProps) {
-  const tone = variant ? statusTones[variant] : undefined;
+function isStatus(variant: BadgeProps["variant"]): variant is StatusVariant {
+  return variant != null && variant in STATUS_KIND;
+}
+
+/** Short text, read in place. Status variants render a StatusPill: glyph and
+ *  word. */
+function Badge({ className, variant, mono, icon: Icon, children, ...props }: BadgeProps) {
+  if (isStatus(variant)) {
+    return (
+      <StatusPill
+        {...props}
+        kind={STATUS_KIND[variant]}
+        label={children ?? undefined}
+        className={className}
+      />
+    );
+  }
   return (
-    <span className={cn(badgeVariants({ variant }), className)} {...props}>
-      {tone ? (
-        <StatusGlyph tone={tone} />
-      ) : dot ? (
-        <span aria-hidden className="inline-block size-1.5 shrink-0 rounded-full bg-current" />
-      ) : null}
-      {children}
+    <span className={cn(badgeVariants({ variant, mono }), className)} {...props}>
+      {Icon ? <Icon aria-hidden="true" /> : null}
+      {children ?? (variant === "simulated" ? "Simulated" : null)}
     </span>
   );
 }

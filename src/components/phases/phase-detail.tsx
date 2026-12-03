@@ -5,6 +5,7 @@
  * run.state timeline observed while polling, and results (harvested, else
  * zeus run stats) once the phase is terminal.
  */
+
 import { AcceleratedTag } from "@/components/experiments/accelerated-tag";
 import {
   MetricsGrid,
@@ -13,9 +14,10 @@ import {
 } from "@/components/experiments/phase-row-results";
 import { PhasePill } from "@/components/phase-pill";
 import { StatCard } from "@/components/stat-card";
+import { StatusPill } from "@/components/status-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -29,6 +31,7 @@ import { describeApiError } from "@/lib/api-errors";
 import type { PhaseFinalStatus } from "@/lib/api/phases";
 import { IS_MOCK } from "@/lib/env";
 import { phaseDatasetIds, phaseProgress } from "@/lib/phase-metrics";
+import { phaseStatusPill } from "@/lib/status-kinds";
 import { useFinalRefetch } from "@/lib/use-final-refetch";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
 import { type RunTransition, useRunStateTimeline, useZeusRun } from "@/lib/use-zeus-run";
@@ -36,7 +39,6 @@ import { cn, formatCount, formatDurationMs, formatLatencyUs, formatRelative } fr
 import {
   ACTIVE_PHASE_STATUSES,
   type PhaseDetail as PhaseDetailDto,
-  type PhaseStatus,
   type PhaseSummary,
   type PhaseWorkflow,
   TERMINAL_PHASE_STATUSES,
@@ -45,18 +47,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
-const badgeVariant: Record<
-  PhaseStatus,
-  "secondary" | "default" | "status-degraded" | "status-healthy" | "status-down" | "outline"
-> = {
-  pending: "secondary",
-  running: "default",
-  paused: "status-degraded",
-  draining: "status-degraded",
-  completed: "status-healthy",
-  failed: "status-down",
-  skipped: "outline",
-};
 const SECTION =
   "text-[10px] leading-normal font-semibold uppercase tracking-wider text-muted-foreground";
 const shortId = (id: string) => (id.length > 10 ? `${id.slice(0, 10)}…` : id);
@@ -173,9 +163,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-mono text-lg font-semibold">{phase.name}</h1>
-            <Badge variant={badgeVariant[phase.status]} dot={phase.status !== "pending"}>
-              {phase.status}
-            </Badge>
+            <StatusPill {...phaseStatusPill(phase.status)} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {index >= 0 && total ? `phase ${index + 1} of ${total} in ` : "in "}
@@ -226,9 +214,10 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
               >
                 Stop
               </Button>
-              <NativeSelect
+              <Select
                 aria-label="Stop status"
-                className="h-8 w-28 text-xs"
+                size="sm"
+                className="w-28"
                 value={stopStatus}
                 onChange={(e) => setStopStatus(e.target.value as PhaseFinalStatus)}
                 options={["completed", "failed", "skipped"]}
@@ -492,9 +481,11 @@ function ProgressLine({
       <div className="mt-1">
         <p className="text-xs text-muted-foreground">
           {phase.status !== "running" ? `${phase.status} · ` : ""}
-          {formatDurationMs(progress.elapsedMs)}
-          {progress.plannedMs != null ? ` / ${formatDurationMs(progress.plannedMs)}` : ""} ·
-          time-based (no mid-run metrics)
+          <span className="tabular-nums">
+            {formatDurationMs(progress.elapsedMs)}
+            {progress.plannedMs != null ? ` / ${formatDurationMs(progress.plannedMs)}` : ""}
+          </span>{" "}
+          · time-based (no mid-run metrics)
           <AcceleratedTag phaseId={phase.id} />
         </p>
         {progress.fraction != null ? (
@@ -510,7 +501,8 @@ function ProgressLine({
   }
   return (
     <p className="mt-1 text-xs text-muted-foreground">
-      {formatDurationMs(progress.elapsedMs)} · {formatRelative(phase.started_at)}
+      <span className="tabular-nums">{formatDurationMs(progress.elapsedMs)}</span> ·{" "}
+      {formatRelative(phase.started_at)}
       {phase.completed_at ? ` → ${formatRelative(phase.completed_at)}` : ""}
       <AcceleratedTag phaseId={phase.id} />
     </p>

@@ -7,10 +7,10 @@
  * The per-workflow dataset column needs manteion-go B5 (phase_workflows.dataset_id).
  */
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import {
   CACHEBOX_KEY_STRATEGIES,
@@ -43,8 +43,6 @@ interface PhasePlanEditorProps {
 }
 
 const SECTION = "text-[10px] font-semibold uppercase tracking-wider text-muted-foreground";
-const CELL_INPUT = "h-8 text-xs";
-
 export function PhasePlanEditor({
   draft,
   onChange,
@@ -90,9 +88,10 @@ export function PhasePlanEditor({
         <label htmlFor="auto-plan" className="text-sm font-medium">
           Auto-plan phases
         </label>
-        <NativeSelect
+        <Select
           aria-label="Auto-plan workflow"
-          className="h-8 w-56 text-xs"
+          size="sm"
+          className="w-56"
           value={autoWorkflowId}
           onChange={(e) => setAutoWorkflowId(e.target.value)}
           options={workflows.map((w) => ({ value: w.id, label: w.name }))}
@@ -197,7 +196,8 @@ function PhaseCard({
         <Input
           mono
           aria-label={`Phase ${index + 1} name`}
-          className="h-8 w-64 text-sm"
+          size="sm"
+          className="w-64"
           value={phase.name}
           onChange={(e) => onChange({ name: e.target.value })}
           placeholder="phase name"
@@ -209,35 +209,19 @@ function PhaseCard({
           label={<span className="font-mono text-xs">persist_cache</span>}
         />
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Move phase up"
+          <IconButton
+            icon={ArrowUp}
+            label="Move phase up"
             disabled={index === 0}
             onClick={() => onMove(-1)}
-          >
-            <ArrowUp className="size-4" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Move phase down"
+          />
+          <IconButton
+            icon={ArrowDown}
+            label="Move phase down"
             disabled={index === total - 1}
             onClick={() => onMove(1)}
-          >
-            <ArrowDown className="size-4" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Remove phase ${label}`}
-            onClick={onRemove}
-          >
-            <X className="size-4" aria-hidden />
-          </Button>
+          />
+          <IconButton icon={X} label={`Remove phase ${label}`} onClick={onRemove} />
         </div>
       </div>
 
@@ -340,9 +324,10 @@ function PhaseCard({
               </span>
             );
           })}
-          <NativeSelect
+          <Select
             aria-label={`Add rule to ${label}`}
-            className="h-7 w-52 text-xs"
+            size="sm"
+            className="w-52"
             value=""
             placeholder="+ add rule"
             disabled={addableRules.length === 0}
@@ -435,9 +420,9 @@ function WorkflowRow({
   ];
   return (
     <>
-      <NativeSelect
+      <Select
         aria-label="Workflow"
-        className={CELL_INPUT}
+        size="sm"
         value={row.workflow_id}
         placeholder="workflow"
         onChange={(e) => onChange({ workflow_id: e.target.value })}
@@ -448,7 +433,7 @@ function WorkflowRow({
         type="number"
         min={1}
         aria-label="VUs"
-        className={CELL_INPUT}
+        size="sm"
         value={row.vus}
         onChange={(e) => onChange({ vus: num(e.target.value) })}
       />
@@ -457,7 +442,7 @@ function WorkflowRow({
         type="number"
         min={0}
         aria-label="rate rps"
-        className={CELL_INPUT}
+        size="sm"
         placeholder="—"
         value={row.rate_rps ?? ""}
         onChange={(e) =>
@@ -469,27 +454,18 @@ function WorkflowRow({
         type="number"
         min={1}
         aria-label="duration s"
-        className={CELL_INPUT}
+        size="sm"
         value={row.duration_sec}
         onChange={(e) => onChange({ duration_sec: num(e.target.value) })}
       />
-      <NativeSelect
+      <Select
         aria-label="Dataset"
-        className={CELL_INPUT}
+        size="sm"
         value={row.dataset_id ?? ""}
         onChange={(e) => onChange({ dataset_id: e.target.value || undefined })}
         options={datasetOptions}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        aria-label="Remove workflow"
-        onClick={onRemove}
-      >
-        <X className="size-3.5" aria-hidden />
-      </Button>
+      <IconButton icon={X} label="Remove workflow" size="sm" onClick={onRemove} />
     </>
   );
 }
@@ -509,47 +485,38 @@ function FrozenServiceRow({
     row.service && !services.includes(row.service) ? [row.service, ...services] : [...services];
   return (
     <>
-      <NativeSelect
+      <Select
         aria-label="Service"
-        className={CELL_INPUT}
+        size="sm"
         value={row.service}
         placeholder="service"
         onChange={(e) => onChange({ service: e.target.value })}
         options={options}
       />
-      <NativeSelect
+      <Select
         aria-label="Mode"
-        className={CELL_INPUT}
+        size="sm"
         value={row.mode}
         onChange={(e) =>
           onChange({ mode: e.target.value as PhaseDraft["frozen_services"][number]["mode"] })
         }
         options={[...CACHEBOX_MODES]}
       />
-      <NativeSelect
+      <Select
         aria-label="Key strategy"
-        className={CELL_INPUT}
+        size="sm"
         value={row.key_strategy}
         onChange={(e) => onChange({ key_strategy: e.target.value })}
         options={[...CACHEBOX_KEY_STRATEGIES]}
       />
-      <NativeSelect
+      <Select
         aria-label="Mutation policy"
-        className={CELL_INPUT}
+        size="sm"
         value={row.mutation_policy}
         onChange={(e) => onChange({ mutation_policy: e.target.value as "deny" | "allow" })}
         options={["deny", "allow"]}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        aria-label="Remove frozen service"
-        onClick={onRemove}
-      >
-        <X className="size-3.5" aria-hidden />
-      </Button>
+      <IconButton icon={X} label="Remove frozen service" size="sm" onClick={onRemove} />
     </>
   );
 }

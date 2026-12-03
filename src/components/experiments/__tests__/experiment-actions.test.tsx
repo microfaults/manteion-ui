@@ -1,8 +1,10 @@
 import { ExperimentActions } from "@/components/experiments/experiment-actions";
 import { ApiError } from "@/lib/api/client";
+import { pickOption } from "@/test-utils/select";
 import type { Experiment } from "@/types/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -86,14 +88,15 @@ describe("ExperimentActions", () => {
   });
 
   it("running: Pause when a phase is in flight, Stop with a final status, Cancel; no Delete", async () => {
+    const user = userEvent.setup();
     render(wrap(<ExperimentActions experiment={exp("running", "running")} rules={RULES} />));
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     await waitFor(() => expect(experimentsApi.pauseExperiment).toHaveBeenCalledWith("exp-1"));
     fireEvent.click(screen.getByRole("button", { name: "Stop" }));
-    fireEvent.change(await screen.findByLabelText(/final status/i), {
-      target: { value: "failed" },
-    });
+    // Picked inside the Stop dialog: the list opens above it and the dialog stays open.
+    await pickOption(user, await screen.findByLabelText(/final status/i), "failed");
+    expect(screen.getByRole("dialog", { name: /stop/i })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /stop experiment/i }));
     await waitFor(() =>
       expect(experimentsApi.stopExperiment).toHaveBeenCalledWith("exp-1", "failed"),
