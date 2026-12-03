@@ -2,7 +2,7 @@ import { PhaseHoverCard, PhaseSummaryContent } from "@/components/phase-hover-ca
 import type { PhaseMetrics } from "@/lib/phase-metrics";
 import type { PhaseSummary } from "@/types/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -51,7 +51,11 @@ describe("PhaseSummaryContent", () => {
       />,
     );
     expect(screen.getByText("isolation-productcatalog")).toBeTruthy();
-    expect(screen.getByText("completed")).toBeTruthy();
+    expect(screen.getByText("Completed")).toBeTruthy();
+    expect(screen.getByText("Rules applied")).toBeTruthy();
+    expect(screen.getByText("Frozen services")).toBeTruthy();
+    expect(screen.getByText("replay")).toBeTruthy();
+    expect(screen.getByText("Duration")).toBeTruthy();
     expect(screen.getByText("rule-001")).toBeTruthy();
     expect(screen.getByText("rule-003")).toBeTruthy();
     expect(screen.getByText("cartservice")).toBeTruthy();
@@ -84,8 +88,9 @@ describe("PhaseSummaryContent", () => {
         summary={{ ...SUMMARY, status: "draining", completed_at: undefined }}
       />,
     );
-    expect(screen.getByText("draining")).toBeTruthy();
-    expect(screen.getByText(/elapsed/)).toBeTruthy();
+    expect(screen.getByText("Draining")).toBeTruthy();
+    expect(screen.queryByText("Paused")).toBeNull();
+    expect(screen.getByText(/elapsed/i)).toBeTruthy();
   });
 
   it("shows the not-run-yet note for pending phases", () => {
@@ -98,7 +103,7 @@ describe("PhaseSummaryContent", () => {
       />,
     );
     expect(screen.getByText(/not run yet/i)).toBeTruthy();
-    expect(screen.queryByText(/duration/)).toBeNull();
+    expect(screen.queryByText(/duration/i)).toBeNull();
   });
 
   it("surfaces failure_reason on failed phases", () => {
@@ -178,5 +183,22 @@ describe("PhaseHoverCard fetch behavior", () => {
     await waitFor(() =>
       expect(experimentsApi.getPhaseResults).toHaveBeenCalledWith("exp-1", "ph-1"),
     );
+  });
+
+  it("opens at once on keyboard focus of its trigger, and fetches the phase", async () => {
+    render(
+      wrap(
+        <PhaseHoverCard experimentId="exp-1" phaseId="ph-1" phase="baseline" statusHint="running">
+          <button type="button">pill</button>
+        </PhaseHoverCard>,
+      ),
+    );
+    act(() => screen.getByRole("button", { name: "pill" }).focus());
+    expect(await screen.findByText("Open experiment")).toBeTruthy();
+    await waitFor(() =>
+      expect(experimentsApi.getPhaseStatus).toHaveBeenCalledWith("exp-1", "ph-1"),
+    );
+    fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText("Open experiment")).toBeNull());
   });
 });

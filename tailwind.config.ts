@@ -22,8 +22,8 @@ const scale = (hue: string, tones: readonly number[]) =>
   Object.fromEntries(tones.map((tone) => [tone, token(`${hue}-${tone}`)]));
 
 const GRAY_TONES = [
-  13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 92, 94, 96,
-  97, 98, 99, 100,
+  13, 15, 17, 19, 21, 23, 25, 27, 29, 31, 33, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 92, 94,
+  96, 97, 98, 99, 100,
 ] as const;
 const HUE_TONES = [20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 97] as const;
 
@@ -195,6 +195,13 @@ export default {
         rail: "var(--sidebar-rail-width)",
         topbar: "var(--topbar-height)",
         panel: "var(--detail-panel-width)",
+      },
+      // Skeleton's shimmer; no faster than the pulse (Skeleton README).
+      keyframes: {
+        shimmer: { to: { transform: "translateX(100%)" } },
+      },
+      animation: {
+        shimmer: "shimmer var(--duration-pulse) var(--ease-standard) infinite",
       },
       // Beside the defaults, so sm: and lg: keep their meaning.
       screens: {

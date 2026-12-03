@@ -1,9 +1,5 @@
-/**
- * Phases — the logical unit of operation (decision 2: "Runs" renamed). One
- * row per phase across every experiment, from the flat GET /api/v1/phases.
- */
 import { PhasePill } from "@/components/phase-pill";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -18,6 +14,11 @@ import {
 import { phasesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { phaseDurationMs } from "@/lib/phase-metrics";
+/**
+ * Phases — the logical unit of operation (decision 2: "Runs" renamed). One
+ * row per phase across every experiment, from the flat GET /api/v1/phases.
+ */
+import { phaseStatusPill } from "@/lib/status-kinds";
 import { formatDurationMs, formatRelative } from "@/lib/utils";
 import { ACTIVE_PHASE_STATUSES, type PhaseListItem, type PhaseStatus } from "@/types/api";
 import { useQuery } from "@tanstack/react-query";
@@ -35,19 +36,6 @@ const STATUS_FILTERS: { value: "all" | "active" | PhaseStatus; label: string }[]
   { value: "failed", label: "failed" },
   { value: "skipped", label: "skipped" },
 ];
-
-const badgeVariant: Record<
-  PhaseStatus,
-  "secondary" | "default" | "status-degraded" | "status-healthy" | "status-down" | "outline"
-> = {
-  pending: "secondary",
-  running: "default",
-  paused: "status-degraded",
-  draining: "status-degraded",
-  completed: "status-healthy",
-  failed: "status-down",
-  skipped: "outline",
-};
 
 /** Newest activity first: in-flight phases, then by start time, then plan order. */
 export function sortPhases(items: readonly PhaseListItem[]): PhaseListItem[] {
@@ -174,9 +162,7 @@ export function PhasesList() {
                     </Link>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={badgeVariant[p.status]} dot={p.status !== "pending"}>
-                      {p.status}
-                    </Badge>
+                    <StatusPill {...phaseStatusPill(p.status)} />
                   </TableCell>
                   <TableCell className="text-right font-mono text-xs">
                     {p.workflow_ids.length}

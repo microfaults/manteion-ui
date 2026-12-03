@@ -64,7 +64,7 @@ describe("PhasesList", () => {
     expect(within(row).getByRole("link", { name: "checkout-p99" }).getAttribute("href")).toBe(
       "/experiments/exp-1",
     );
-    expect(within(row).getByText("running")).toBeTruthy();
+    expect(within(row).getByText("Running")).toBeTruthy();
     const counter = screen.getByText("4 of 4 phases");
     // The counter changes in place, so its digits are tabular.
     expect(counter.className).toContain("tabular-nums");

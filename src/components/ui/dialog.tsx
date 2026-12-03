@@ -1,9 +1,8 @@
-"use client";
-
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import * as React from "react";
 
+import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const DialogRoot = DialogPrimitive.Root;
@@ -14,6 +13,19 @@ const DialogPortal = DialogPrimitive.Portal;
 
 const DialogClose = DialogPrimitive.Close;
 
+const SIZES = {
+  sm: "max-w-[400px]",
+  md: "max-w-[480px]",
+  lg: "max-w-[640px]",
+} as const;
+
+type DialogSize = keyof typeof SIZES;
+
+// popover fill, border, shadow-lg, radius-xl, over the backdrop; the whole
+// dialog is at most 85vh and its body scrolls (Dialog README, Anatomy).
+const CONTENT =
+  "fixed left-1/2 top-1/2 z-dialog flex max-h-[85vh] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border border-border bg-popover text-popover-foreground shadow-lg outline-none animate-in fade-in-0 slide-in-from-bottom-2 duration-slow ease-out";
+
 const DialogOverlay = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Overlay>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Overlay>
@@ -21,7 +33,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 bg-background/80 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-overlay bg-backdrop animate-in fade-in-0 duration-base",
       className,
     )}
     {...props}
@@ -29,38 +41,83 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
+/** The close button: last in the DOM (IMPLEMENTATION §7, as shadcn does), so
+ *  focus starts on the first field; placed at the top right. */
+function CloseButton({ label = "Close" }: { label?: string }) {
+  return (
+    <DialogPrimitive.Close asChild>
+      <IconButton
+        icon={X}
+        label={label}
+        size="sm"
+        tooltip={false}
+        className="absolute right-3 top-3"
+      />
+    </DialogPrimitive.Close>
+  );
+}
+
+/**
+ * Radix returns focus to its Trigger on close; dialogs opened from a plain
+ * button (no Trigger) would drop focus on the body. Remember what had focus
+ * when the dialog opened and return there instead.
+ */
+function useReturnFocus() {
+  const opener = React.useRef<HTMLElement | null>(null);
+  const onOpenAutoFocus = React.useCallback(() => {
+    // Runs before Radix moves focus into the dialog.
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }, []);
+  const onCloseAutoFocus = React.useCallback((event: Event) => {
+    const target = opener.current;
+    if (target?.isConnected) {
+      event.preventDefault();
+      target.focus();
+    }
+  }, []);
+  return { onOpenAutoFocus, onCloseAutoFocus };
+}
+
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
-    <DialogOverlay />
-    <DialogPrimitive.Content
-      ref={ref}
-      className={cn(
-        "fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 border bg-background p-6 shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-      <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-        <X className="h-4 w-4" />
-        <span className="sr-only">Close</span>
-      </DialogPrimitive.Close>
-    </DialogPrimitive.Content>
-  </DialogPortal>
-));
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { size?: DialogSize }
+>(({ className, children, size = "md", onOpenAutoFocus, onCloseAutoFocus, ...props }, ref) => {
+  const returnFocus = useReturnFocus();
+  return (
+    <DialogPortal>
+      <DialogOverlay />
+      <DialogPrimitive.Content
+        ref={ref}
+        className={cn(CONTENT, SIZES[size], "gap-4 overflow-y-auto p-5", className)}
+        onOpenAutoFocus={(event) => {
+          returnFocus.onOpenAutoFocus();
+          onOpenAutoFocus?.(event);
+        }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (!event.defaultPrevented) returnFocus.onCloseAutoFocus(event);
+        }}
+        {...props}
+      >
+        {children}
+        <CloseButton />
+      </DialogPrimitive.Content>
+    </DialogPortal>
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={cn("flex flex-col space-y-1.5 text-center sm:text-left", className)} {...props} />
+  <div className={cn("grid gap-1 pr-8 text-left", className)} {...props} />
 );
 DialogHeader.displayName = "DialogHeader";
 
 const DialogFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2", className)}
+    className={cn(
+      "flex flex-col-reverse gap-2 border-t border-border pt-3 sm:flex-row sm:justify-end",
+      className,
+    )}
     {...props}
   />
 );
@@ -70,11 +127,7 @@ const DialogTitle = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Title>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>
 >(({ className, ...props }, ref) => (
-  <DialogPrimitive.Title
-    ref={ref}
-    className={cn("text-lg font-semibold leading-none tracking-tight", className)}
-    {...props}
-  />
+  <DialogPrimitive.Title ref={ref} className={cn("text-heading", className)} {...props} />
 ));
 DialogTitle.displayName = DialogPrimitive.Title.displayName;
 
@@ -84,7 +137,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("text-sm text-muted-foreground", className)}
+    className={cn("text-small text-muted-foreground", className)}
     {...props}
   />
 ));
@@ -95,13 +148,25 @@ DialogDescription.displayName = DialogPrimitive.Description.displayName;
  */
 export interface DialogFlatProps {
   open?: boolean;
+  /** Escape, the close button and the backdrop call it. */
   onClose?: () => void;
   title?: React.ReactNode;
   description?: React.ReactNode;
-  /** Footer content (usually action Buttons), rendered in a bordered bar. */
+  /** Footer content: Cancel (outline), then the primary action. */
   footer?: React.ReactNode;
-  /** Dialog width in px. */
+  /** `sm` 400px · `md` 480px · `lg` 640px. */
+  size?: DialogSize;
+  /** Dialog width in px; overrides `size`. */
   width?: number;
+  /** `alertdialog` for confirmations. */
+  role?: "dialog" | "alertdialog";
+  /** A selector inside the dialog to focus first; the first field otherwise. */
+  initialFocus?: string;
+  /** Ids of more elements that describe the dialog, after the description. */
+  describedBy?: string;
+  /** The close button's name; "Close" by default. */
+  closeLabel?: string;
+  className?: string;
   children?: React.ReactNode;
   style?: React.CSSProperties;
 }
@@ -121,22 +186,24 @@ function isFlatDialog(props: DialogProps): boolean {
     props.description !== undefined ||
     props.footer !== undefined ||
     props.width !== undefined ||
+    props.size !== undefined ||
     props.onClose !== undefined ||
     props.style !== undefined
   );
 }
 
 /**
- * Modal dialog over a dimmed backdrop — create/edit flows.
+ * Modal dialog over the backdrop — create, edit and confirm flows.
  *
  * Overload: when any flat-API prop (title / description / footer / width /
- * onClose / style) is present, renders a fully self-composed modal. Otherwise
- * behaves as the Radix Root passthrough so existing compound call sites that
- * supply DialogContent / DialogHeader / … keep working unchanged.
+ * size / onClose / style) is present, renders a fully self-composed modal.
+ * Otherwise behaves as the Radix Root passthrough so compound call sites that
+ * supply DialogContent / DialogHeader / … keep working.
  */
 function Dialog(props: DialogProps) {
+  const descriptionId = React.useId();
+  const returnFocus = useReturnFocus();
   if (!isFlatDialog(props)) {
-    // Radix Root passthrough — existing compound usage.
     const { children, ...rootProps } = props;
     return <DialogRoot {...(rootProps as DialogRootProps)}>{children}</DialogRoot>;
   }
@@ -148,7 +215,13 @@ function Dialog(props: DialogProps) {
     title,
     description,
     footer,
+    size = "md",
     width,
+    role = "dialog",
+    initialFocus,
+    describedBy,
+    closeLabel,
+    className,
     children,
     style,
     ...rootProps
@@ -159,45 +232,62 @@ function Dialog(props: DialogProps) {
     if (!next) onClose?.();
   };
 
+  // Set explicitly: the description (when there is one) plus any extra ids.
+  const ariaDescribedBy =
+    [description ? descriptionId : null, describedBy].filter(Boolean).join(" ") || undefined;
+
   return (
     <DialogRoot open={open} onOpenChange={handleOpenChange} {...(rootProps as DialogRootProps)}>
       <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
+          role={role}
+          aria-describedby={ariaDescribedBy}
+          onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+          onOpenAutoFocus={(event) => {
+            returnFocus.onOpenAutoFocus();
+            if (!initialFocus) return;
+            const target = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(
+              initialFocus,
+            );
+            if (target) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
           style={{ maxWidth: width != null ? `${width}px` : undefined, ...style }}
-          className="fixed left-[50%] top-[50%] z-50 grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-0 overflow-hidden border bg-background shadow-lg duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:rounded-lg"
+          className={cn(CONTENT, SIZES[size], className)}
         >
-          {(title || description) && (
-            <div className="flex flex-col space-y-1.5 px-6 pb-4 pt-6 text-left">
-              {title && (
-                <DialogPrimitive.Title className="text-lg font-semibold leading-none tracking-tight">
-                  {title}
-                </DialogPrimitive.Title>
-              )}
-              {description && (
-                <DialogPrimitive.Description className="text-sm text-muted-foreground">
+          {title || description ? (
+            <div className="grid gap-1 pb-3 pl-5 pr-12 pt-5 text-left">
+              {title ? (
+                <DialogPrimitive.Title className="text-heading">{title}</DialogPrimitive.Title>
+              ) : null}
+              {description ? (
+                // A plain element, not Radix's Description: Radix would append
+                // its own id after ours and put the warning ahead of it.
+                <p id={descriptionId} className="text-small text-muted-foreground">
                   {description}
-                </DialogPrimitive.Description>
-              )}
+                </p>
+              ) : null}
             </div>
-          )}
+          ) : null}
 
-          {children != null && (
-            <div className={cn("px-6", title || description ? "" : "pt-6", footer ? "" : "pb-6")}>
+          {children != null && children !== false ? (
+            <div
+              className={cn("min-h-0 overflow-auto px-5 pb-5", title || description ? "" : "pt-5")}
+            >
               {children}
             </div>
-          )}
+          ) : null}
 
-          {footer && (
-            <div className="mt-4 flex flex-col-reverse gap-2 border-t bg-background px-6 py-4 sm:flex-row sm:justify-end sm:gap-2">
+          {footer ? (
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-3">
               {footer}
             </div>
-          )}
+          ) : null}
 
-          <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
-            <X className="h-4 w-4" />
-            <span className="sr-only">Close</span>
-          </DialogPrimitive.Close>
+          <CloseButton label={closeLabel} />
         </DialogPrimitive.Content>
       </DialogPortal>
     </DialogRoot>

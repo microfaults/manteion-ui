@@ -295,7 +295,7 @@ describe("RuleEditorPanel — existing rule", () => {
     await screen.findByDisplayValue("hang-productcatalogservice");
     await user.click(screen.getByRole("button", { name: /Delete/i }));
 
-    const dialog = screen.getByRole("dialog", { name: "Delete this rule?" });
+    const dialog = screen.getByRole("alertdialog", { name: "Delete this rule?" });
     expect(dialog.textContent).toContain("hang-productcatalogservice");
     expect(rulesApi.deleteRule).not.toHaveBeenCalled();
 
@@ -314,7 +314,7 @@ describe("RuleEditorPanel — existing rule", () => {
     await user.click(screen.getByRole("button", { name: /Delete/i }));
     await user.click(screen.getByRole("button", { name: "Delete rule" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Delete this rule?" });
+    const dialog = screen.getByRole("alertdialog", { name: "Delete this rule?" });
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
       "manteion answered 409: rule is attached to a phase",
     );
@@ -325,7 +325,7 @@ describe("RuleEditorPanel — existing rule", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: /Delete/i }));
-    expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
+    expect(within(screen.getByRole("alertdialog")).queryByRole("alert")).toBeNull();
   });
 
   it("does not delete when the dialog is cancelled", async () => {
@@ -335,7 +335,7 @@ describe("RuleEditorPanel — existing rule", () => {
     await screen.findByDisplayValue("hang-productcatalogservice");
     await user.click(screen.getByRole("button", { name: /Delete/i }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(rulesApi.deleteRule).not.toHaveBeenCalled();
     expect(onDeleted).not.toHaveBeenCalled();
   });

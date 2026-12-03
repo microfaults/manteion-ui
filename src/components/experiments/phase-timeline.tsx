@@ -1,13 +1,7 @@
-/**
- * Phases tab of the experiment detail (artboard `Main`): one row per phase
- * with pill + status, time-based progress while in flight, workflows with
- * live zeus run status, rule chips (disabled ones flagged — the orchestrator
- * skips them silently), frozen services, fault events on demand, results or
- * the zeus fallback when terminal, failure reasons, and per-phase actions.
- */
 import { AcceleratedTag } from "@/components/experiments/accelerated-tag";
 import { PhaseRowResults } from "@/components/experiments/phase-row-results";
 import { PhasePill } from "@/components/phase-pill";
+import { StatusPill } from "@/components/status-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -15,15 +9,18 @@ import { phasesApi } from "@/lib/api";
 import type { PhaseFinalStatus } from "@/lib/api/phases";
 import type { RuleRef } from "@/lib/experiment-draft";
 import { baselinePhase, phaseDatasetIds, phaseProgress } from "@/lib/phase-metrics";
+/**
+ * Phases tab of the experiment detail (artboard `Main`): one row per phase
+ * with pill + status, time-based progress while in flight, workflows with
+ * live zeus run status, rule chips (disabled ones flagged — the orchestrator
+ * skips them silently), frozen services, fault events on demand, results or
+ * the zeus fallback when terminal, failure reasons, and per-phase actions.
+ */
+import { phaseStatusPill } from "@/lib/status-kinds";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
 import { useZeusRun } from "@/lib/use-zeus-run";
 import { cn, formatDurationMs, formatRelative } from "@/lib/utils";
-import {
-  ACTIVE_PHASE_STATUSES,
-  type Experiment,
-  type PhaseStatus,
-  type PhaseSummary,
-} from "@/types/api";
+import { ACTIVE_PHASE_STATUSES, type Experiment, type PhaseSummary } from "@/types/api";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -43,19 +40,6 @@ interface PhaseTimelineProps {
   /** Clock override for deterministic progress (tests). */
   now?: number;
 }
-
-const statusBadge: Record<
-  PhaseStatus,
-  "default" | "secondary" | "outline" | "status-healthy" | "status-degraded" | "status-down"
-> = {
-  pending: "secondary",
-  running: "default",
-  paused: "status-degraded",
-  draining: "status-degraded",
-  completed: "status-healthy",
-  failed: "status-down",
-  skipped: "outline",
-};
 
 const SECTION =
   "text-[10px] leading-normal font-semibold uppercase tracking-wider text-muted-foreground";
@@ -137,9 +121,7 @@ function PhaseRow({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-sm font-medium">{phase.name}</span>
-            <Badge variant={statusBadge[phase.status]} dot={phase.status !== "pending"}>
-              {phase.status}
-            </Badge>
+            <StatusPill {...phaseStatusPill(phase.status)} />
             {phase.persist_cache ? (
               <Badge variant="outline" className="font-mono text-[10px]">
                 persist_cache

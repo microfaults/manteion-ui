@@ -1,56 +1,84 @@
-import * as React from "react";
+import type * as React from "react";
 
+import { CopyButton } from "@/components/ui/copy-button";
+import { InlineId } from "@/components/ui/inline-id";
 import { cn } from "@/lib/utils";
 
 export interface CodeBlockProps {
-  /** Inline chip vs. padded block. */
-  inline?: boolean;
-  /** Language tag shown top-right (block only). */
-  language?: string;
+  /** The code, verbatim. Copy is offered only for a string. */
   children?: React.ReactNode;
+  /** Shown in the head: "JSON", "rego", "bash". Without it the copy button
+   *  floats top right. */
+  language?: string;
+  copy?: boolean;
+  /** Wrap long lines instead of scrolling. */
+  wrap?: boolean;
+  /** Scroll inside past this height. */
+  maxHeight?: number | string;
+  /** Renders an InlineId. */
+  inline?: boolean;
   className?: string;
-  style?: React.CSSProperties;
 }
 
-/** Mono code on a sunken surface — rule JSON, rego, shell commands, IDs. */
-const CodeBlock = React.forwardRef<HTMLElement, CodeBlockProps>(
-  ({ inline = false, language, children, className, style }, ref) => {
-    if (inline) {
-      return (
-        <code
-          ref={ref as React.Ref<HTMLElement>}
-          className={cn(
-            "inline-block rounded bg-surface-sunken px-1 py-0.5 font-mono text-mono text-[0.85em]",
-            className,
-          )}
-          style={style}
-        >
-          {children}
-        </code>
-      );
-    }
+/** Code and commands in mono on a sunken well, with a language label and a
+ *  copy button. */
+function CodeBlock({
+  children,
+  language,
+  copy = true,
+  wrap = false,
+  maxHeight,
+  inline = false,
+  className,
+}: CodeBlockProps) {
+  const text = typeof children === "string" ? children : undefined;
 
+  if (inline) {
+    if (text !== undefined) return <InlineId value={text} className={className} />;
     return (
-      <div className="relative">
-        {language ? (
-          <span className="pointer-events-none absolute right-2 top-2 z-10 select-none font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+      <code
+        className={cn(
+          "inline-flex h-5 max-w-full items-center rounded-sm border border-border bg-surface-sunken px-1 align-middle font-mono text-[12px] leading-4 text-mono whitespace-nowrap",
+          className,
+        )}
+      >
+        {children}
+      </code>
+    );
+  }
+
+  const copyButton = copy && text ? <CopyButton value={text} label="Copy code" /> : null;
+
+  return (
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-md border border-border bg-surface-sunken",
+        className,
+      )}
+    >
+      {language ? (
+        <div className="flex h-8 items-center justify-between border-b border-border pl-3 pr-1">
+          <span className="font-mono text-mono-label uppercase text-muted-foreground">
             {language}
           </span>
-        ) : null}
-        <pre
-          ref={ref as React.Ref<HTMLPreElement>}
-          className={cn(
-            "overflow-auto rounded-md border bg-surface-sunken p-3 font-mono text-mono text-xs",
-            className,
-          )}
-          style={style}
-        >
-          {children}
-        </pre>
-      </div>
-    );
-  },
-);
-CodeBlock.displayName = "CodeBlock";
+          {copyButton}
+        </div>
+      ) : copyButton ? (
+        <span className="absolute right-1 top-1">{copyButton}</span>
+      ) : null}
+      <pre
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: the pre is focusable so keyboard users can scroll it
+        tabIndex={0}
+        style={maxHeight !== undefined ? { maxHeight } : undefined}
+        className={cn(
+          "overflow-auto p-3 font-mono text-mono-value text-mono [tab-size:2]",
+          wrap && "whitespace-pre-wrap [overflow-wrap:anywhere]",
+        )}
+      >
+        <code>{children}</code>
+      </pre>
+    </div>
+  );
+}
 
 export { CodeBlock };

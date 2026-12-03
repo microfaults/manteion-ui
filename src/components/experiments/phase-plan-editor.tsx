@@ -7,7 +7,7 @@
  * The per-workflow dataset column needs manteion-go B5 (phase_workflows.dataset_id).
  */
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -209,35 +209,19 @@ function PhaseCard({
           label={<span className="font-mono text-xs">persist_cache</span>}
         />
         <div className="ml-auto flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Move phase up"
+          <IconButton
+            icon={ArrowUp}
+            label="Move phase up"
             disabled={index === 0}
             onClick={() => onMove(-1)}
-          >
-            <ArrowUp className="size-4" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Move phase down"
+          />
+          <IconButton
+            icon={ArrowDown}
+            label="Move phase down"
             disabled={index === total - 1}
             onClick={() => onMove(1)}
-          >
-            <ArrowDown className="size-4" aria-hidden />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={`Remove phase ${label}`}
-            onClick={onRemove}
-          >
-            <X className="size-4" aria-hidden />
-          </Button>
+          />
+          <IconButton icon={X} label={`Remove phase ${label}`} onClick={onRemove} />
         </div>
       </div>
 
@@ -480,16 +464,7 @@ function WorkflowRow({
         onChange={(e) => onChange({ dataset_id: e.target.value || undefined })}
         options={datasetOptions}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        aria-label="Remove workflow"
-        onClick={onRemove}
-      >
-        <X className="size-3.5" aria-hidden />
-      </Button>
+      <IconButton icon={X} label="Remove workflow" size="sm" onClick={onRemove} />
     </>
   );
 }
@@ -540,16 +515,7 @@ function FrozenServiceRow({
         onChange={(e) => onChange({ mutation_policy: e.target.value as "deny" | "allow" })}
         options={["deny", "allow"]}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        aria-label="Remove frozen service"
-        onClick={onRemove}
-      >
-        <X className="size-3.5" aria-hidden />
-      </Button>
+      <IconButton icon={X} label="Remove frozen service" size="sm" onClick={onRemove} />
     </>
   );
 }

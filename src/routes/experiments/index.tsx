@@ -2,7 +2,7 @@ import { NewExperimentButton } from "@/components/experiments/new-experiment-but
 import { Topbar } from "@/components/layout/topbar";
 import { PhaseHoverCard } from "@/components/phase-hover-card";
 import { PhasePill } from "@/components/phase-pill";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -15,6 +15,7 @@ import {
 import { experimentsApi, workflowsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { baselinePhase } from "@/lib/phase-metrics";
+import { experimentStatusPill } from "@/lib/status-kinds";
 import { formatDurationMs, formatRelative } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -107,9 +108,7 @@ function ExperimentsPage() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary" className="capitalize">
-                          {e.status}
-                        </Badge>
+                        <StatusPill {...experimentStatusPill(e.status)} />
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
@@ -123,9 +122,15 @@ function ExperimentsPage() {
                               fallbackSummary={p}
                               baselinePhase={baselinePhase(e.phases)}
                             >
-                              <span>
+                              {/* A focusable trigger, so the card opens on keyboard
+                                  focus too; the pill's name is the link's name. */}
+                              <Link
+                                to="/phases/$phaseId"
+                                params={{ phaseId: p.id }}
+                                className="inline-flex rounded-sm"
+                              >
                                 <PhasePill name={p.name} status={p.status} widthPx={28} />
-                              </span>
+                              </Link>
                             </PhaseHoverCard>
                           ))}
                         </div>

@@ -364,7 +364,7 @@ function DashboardPage() {
                         <span className="text-[11px] leading-normal tabular-nums text-muted-foreground">
                           {row.hint}
                         </span>
-                        <StatusDot status={row.dotStatus} />
+                        <StatusDot status={row.dotStatus} label={false} />
                       </div>
                     </li>
                   ))}

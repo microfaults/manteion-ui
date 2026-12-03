@@ -1,7 +1,7 @@
 import { ServiceDetailPanel } from "@/components/services/service-detail-panel";
 import { renderWithRouter } from "@/test-utils/render-with-router";
 import type { Rule, SDKInstanceDetail } from "@/types/api";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -71,6 +71,21 @@ describe("ServiceDetailPanel", () => {
     vi.restoreAllMocks();
   });
 
+  it("names its close button Close panel, and closes from it", async () => {
+    vi.mocked(servicesApi.getSDKInstance).mockResolvedValue(detail());
+    const onClose = vi.fn();
+    renderWithRouter(
+      <ServiceDetailPanel
+        instanceId="cart-sdk-j7k8l"
+        fallbackService="cartservice"
+        onClose={onClose}
+      />,
+    );
+    const close = await screen.findByRole("button", { name: "Close panel" });
+    fireEvent.click(close);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("shows the generation fields the backend sends and none it does not", async () => {
     vi.mocked(servicesApi.getSDKInstance).mockResolvedValue(detail());
     renderPanel();
@@ -113,7 +128,7 @@ describe("ServiceDetailPanel", () => {
   /** Opens the kill-switch dialog and returns its text; window.confirm must stay unused. */
   async function openKillSwitch(user: ReturnType<typeof userEvent.setup>) {
     await user.click(screen.getByRole("button", { name: /kill switch/i }));
-    return screen.getByRole("dialog", { name: "Kill switch" }).textContent ?? "";
+    return screen.getByRole("alertdialog", { name: "Kill switch" }).textContent ?? "";
   }
 
   it("asks in a dialog before a kill switch that acts on the whole service", async () => {
@@ -141,7 +156,7 @@ describe("ServiceDetailPanel", () => {
     expect(await screen.findByText("rule r-1")).toBeTruthy();
     await openKillSwitch(user);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(servicesApi.killSwitch).not.toHaveBeenCalled();
   });
 
@@ -179,7 +194,7 @@ describe("ServiceDetailPanel", () => {
     expect(await screen.findByText("rule r-1")).toBeTruthy();
     await openKillSwitch(user);
     await user.click(screen.getByRole("button", { name: "Run kill switch" }));
-    const dialog = screen.getByRole("dialog", { name: "Kill switch" });
+    const dialog = screen.getByRole("alertdialog", { name: "Kill switch" });
     const alert = await within(dialog).findByRole("alert");
     expect(alert.textContent).toContain("503");
     // Only the dialog reports the failure.
@@ -187,9 +202,9 @@ describe("ServiceDetailPanel", () => {
 
     // Reopening starts clean.
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     await openKillSwitch(user);
-    expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
+    expect(within(screen.getByRole("alertdialog")).queryByRole("alert")).toBeNull();
   });
 
   it("closes the dialog when the kill switch succeeds", async () => {
@@ -199,7 +214,7 @@ describe("ServiceDetailPanel", () => {
     expect(await screen.findByText("rule r-1")).toBeTruthy();
     await openKillSwitch(user);
     await user.click(screen.getByRole("button", { name: "Run kill switch" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   });
 
   it("counts the mock service's enabled rules in the prompt", async () => {

@@ -1,6 +1,6 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CacheBoxBadge, RuleTypeBadge, StatusBadge } from "@/components/services/service-badges";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { rulesApi, servicesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { ApiError } from "@/lib/api/client";
@@ -97,9 +97,7 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
             {isInCacheBoxMode && <CacheBoxBadge className="leading-normal" />}
           </div>
         </div>
-        <Button variant="ghost" size="icon" className="size-7" onClick={onClose}>
-          <X className="size-4" />
-        </Button>
+        <IconButton icon={X} label="Close panel" size="sm" onClick={onClose} />
       </div>
 
       {/* Body */}

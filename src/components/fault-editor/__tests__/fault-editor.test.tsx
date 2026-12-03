@@ -55,7 +55,7 @@ describe("FaultEditor delete", () => {
     await screen.findByDisplayValue("latency-250ms");
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    const dialog = screen.getByRole("dialog", { name: "Delete this fault spec?" });
+    const dialog = screen.getByRole("alertdialog", { name: "Delete this fault spec?" });
     expect(dialog.textContent).toContain("latency-250ms");
     expect(faultsApi.deleteFaultSpec).not.toHaveBeenCalled();
 
@@ -74,7 +74,7 @@ describe("FaultEditor delete", () => {
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Delete fault spec" }));
 
-    const dialog = screen.getByRole("dialog", { name: "Delete this fault spec?" });
+    const dialog = screen.getByRole("alertdialog", { name: "Delete this fault spec?" });
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
       "manteion answered 409: spec is used by rule-001",
     );
@@ -86,7 +86,7 @@ describe("FaultEditor delete", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
+    expect(within(screen.getByRole("alertdialog")).queryByRole("alert")).toBeNull();
   });
 
   it("does not delete when the dialog is cancelled", async () => {
@@ -96,7 +96,7 @@ describe("FaultEditor delete", () => {
 
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(faultsApi.deleteFaultSpec).not.toHaveBeenCalled();
     expect(onDeleted).not.toHaveBeenCalled();
   });
