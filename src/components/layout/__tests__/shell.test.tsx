@@ -33,6 +33,19 @@ describe("Shell", () => {
     expect(screen.getByText("page body")).toBeTruthy();
   });
 
+  it("keeps wide content inside the content column below the nav breakpoint", async () => {
+    // A document wider than the phone makes the layout viewport larger than
+    // the visible one, and Select lists then open off-screen; the column
+    // scrolls sideways on its own instead.
+    renderShell();
+    const column = (await screen.findByText("page body")).closest(
+      "[data-testid=shell-content]",
+    ) as HTMLElement;
+    expect(column.className).toContain("max-nav:overflow-x-auto");
+    expect(column.className).toContain("min-w-0");
+    expect(within(column).getByText("Simulated data")).toBeTruthy();
+  });
+
   it("has no simulated-data bar or desktop notice in operator builds", async () => {
     env.isMock = false;
     renderShell();

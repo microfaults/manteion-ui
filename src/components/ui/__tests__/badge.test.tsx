@@ -23,6 +23,19 @@ describe("Badge", () => {
     expect(pill.className).not.toMatch(/\/(15|30)\b/);
   });
 
+  it("a status variant forwards its other props to the pill", () => {
+    render(
+      <Badge variant="status-down" id="svc-state" title="since 12:04" aria-live="polite">
+        Down
+      </Badge>,
+    );
+    const pill = screen.getByText("Down").parentElement as HTMLElement;
+    expect(pill.id).toBe("svc-state");
+    expect(pill.getAttribute("title")).toBe("since 12:04");
+    expect(pill.getAttribute("aria-live")).toBe("polite");
+    expect(pill.getAttribute("data-status-kind")).toBe("down");
+  });
+
   it("a status variant with no children shows the status's word", () => {
     render(<Badge variant="status-degraded" />);
     expect(screen.getByText("Degraded")).toBeTruthy();

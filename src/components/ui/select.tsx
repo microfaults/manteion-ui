@@ -66,7 +66,21 @@ export function normaliseOptions(
 // value really is "" (the wizard's "zeus default") maps to this inside.
 const EMPTY = "__select-empty__";
 
-const TABBABLE = 'a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]';
+const TABBABLE =
+  'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]';
+
+/** Whether the browser would stop on `el` when tabbing. */
+function isTabStop(el: HTMLElement): boolean {
+  if (el.tabIndex < 0 || (el as HTMLButtonElement).disabled) return false;
+  if (el.getAttribute("type") === "hidden" || el.closest("[hidden],[inert]")) return false;
+  // Inside a closed <details>, only its own <summary> can take focus.
+  const details = el.closest("details");
+  if (details && !details.open && el.closest("summary")?.parentElement !== details) return false;
+  // Hidden by CSS (display or visibility). jsdom has no checkVisibility.
+  if (typeof el.checkVisibility === "function" && !el.checkVisibility({ visibilityProperty: true }))
+    return false;
+  return true;
+}
 
 /** The next (or previous) tabbable element after `from`, inside the nearest
  *  dialog or else the document. */
@@ -74,12 +88,7 @@ function nextTabbable(from: HTMLElement, direction: 1 | -1): HTMLElement | null 
   const scope =
     from.closest<HTMLElement>('[role="dialog"],[role="alertdialog"]') ?? from.ownerDocument.body;
   const all = Array.from(scope.querySelectorAll<HTMLElement>(TABBABLE)).filter(
-    (el) =>
-      el === from ||
-      (el.tabIndex >= 0 &&
-        !(el as HTMLButtonElement).disabled &&
-        !el.closest("[hidden],[inert]") &&
-        el.getAttribute("type") !== "hidden"),
+    (el) => el === from || isTabStop(el),
   );
   const index = all.indexOf(from);
   if (index === -1) return null;

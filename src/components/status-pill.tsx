@@ -46,7 +46,7 @@ const GLYPH_COLOUR: Record<Tone, string> = {
   running: "text-primary",
 };
 
-export interface StatusPillProps {
+export interface StatusPillProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, "children"> {
   kind?: StatusPillKind;
   /** Overrides the kind's word, e.g. "Draining". */
   label?: React.ReactNode;
@@ -65,6 +65,7 @@ export function StatusPill({
   variant = "tint",
   hideLabel,
   className,
+  ...props
 }: StatusPillProps) {
   const { tone, glyph: Glyph, word } = KINDS[kind];
   const plain = variant === "plain";
@@ -75,6 +76,7 @@ export function StatusPill({
   );
   return (
     <span
+      {...props}
       data-status-kind={kind}
       className={cn(
         "inline-flex items-center whitespace-nowrap align-middle",

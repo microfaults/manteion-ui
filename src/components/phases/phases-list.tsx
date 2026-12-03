@@ -1,3 +1,8 @@
+/**
+ * Phases — the logical unit of operation (decision 2: "Runs" renamed). One
+ * row per phase across every experiment, from the flat GET /api/v1/phases.
+ */
+
 import { PhasePill } from "@/components/phase-pill";
 import { StatusPill } from "@/components/status-pill";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,10 +19,6 @@ import {
 import { phasesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { phaseDurationMs } from "@/lib/phase-metrics";
-/**
- * Phases — the logical unit of operation (decision 2: "Runs" renamed). One
- * row per phase across every experiment, from the flat GET /api/v1/phases.
- */
 import { phaseStatusPill } from "@/lib/status-kinds";
 import { formatDurationMs, formatRelative } from "@/lib/utils";
 import { ACTIVE_PHASE_STATUSES, type PhaseListItem, type PhaseStatus } from "@/types/api";

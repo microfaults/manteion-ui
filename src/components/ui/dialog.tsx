@@ -64,10 +64,6 @@ function CloseButton({ label = "Close" }: { label?: string }) {
  */
 function useReturnFocus() {
   const opener = React.useRef<HTMLElement | null>(null);
-  const onOpenAutoFocus = React.useCallback(() => {
-    // Runs before Radix moves focus into the dialog.
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  }, []);
   const onCloseAutoFocus = React.useCallback((event: Event) => {
     const target = opener.current;
     if (target?.isConnected) {
@@ -75,7 +71,21 @@ function useReturnFocus() {
       target.focus();
     }
   }, []);
-  return { onOpenAutoFocus, onCloseAutoFocus };
+  return { opener, onCloseAutoFocus };
+}
+
+/**
+ * Records what had focus when the dialog's content mounts. It runs while the
+ * content renders, before any field's autoFocus moves focus inside (which
+ * also makes Radix skip onOpenAutoFocus), so dialogs that autofocus a field
+ * still return focus to their opener.
+ */
+function CaptureOpener({ into }: { into: React.MutableRefObject<HTMLElement | null> }) {
+  React.useState(() => {
+    into.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    return null;
+  });
+  return null;
 }
 
 const DialogContent = React.forwardRef<
@@ -89,16 +99,14 @@ const DialogContent = React.forwardRef<
       <DialogPrimitive.Content
         ref={ref}
         className={cn(CONTENT, SIZES[size], "gap-4 overflow-y-auto p-5", className)}
-        onOpenAutoFocus={(event) => {
-          returnFocus.onOpenAutoFocus();
-          onOpenAutoFocus?.(event);
-        }}
+        onOpenAutoFocus={onOpenAutoFocus}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event);
           if (!event.defaultPrevented) returnFocus.onCloseAutoFocus(event);
         }}
         {...props}
       >
+        <CaptureOpener into={returnFocus.opener} />
         {children}
         <CloseButton />
       </DialogPrimitive.Content>
@@ -245,7 +253,6 @@ function Dialog(props: DialogProps) {
           aria-describedby={ariaDescribedBy}
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           onOpenAutoFocus={(event) => {
-            returnFocus.onOpenAutoFocus();
             if (!initialFocus) return;
             const target = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(
               initialFocus,
@@ -258,6 +265,7 @@ function Dialog(props: DialogProps) {
           style={{ maxWidth: width != null ? `${width}px` : undefined, ...style }}
           className={cn(CONTENT, SIZES[size], className)}
         >
+          <CaptureOpener into={returnFocus.opener} />
           {title || description ? (
             <div className="grid gap-1 pb-3 pl-5 pr-12 pt-5 text-left">
               {title ? (

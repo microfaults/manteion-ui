@@ -1,3 +1,11 @@
+/**
+ * Phases tab of the experiment detail (artboard `Main`): one row per phase
+ * with pill + status, time-based progress while in flight, workflows with
+ * live zeus run status, rule chips (disabled ones flagged — the orchestrator
+ * skips them silently), frozen services, fault events on demand, results or
+ * the zeus fallback when terminal, failure reasons, and per-phase actions.
+ */
+
 import { AcceleratedTag } from "@/components/experiments/accelerated-tag";
 import { PhaseRowResults } from "@/components/experiments/phase-row-results";
 import { PhasePill } from "@/components/phase-pill";
@@ -9,13 +17,6 @@ import { phasesApi } from "@/lib/api";
 import type { PhaseFinalStatus } from "@/lib/api/phases";
 import type { RuleRef } from "@/lib/experiment-draft";
 import { baselinePhase, phaseDatasetIds, phaseProgress } from "@/lib/phase-metrics";
-/**
- * Phases tab of the experiment detail (artboard `Main`): one row per phase
- * with pill + status, time-based progress while in flight, workflows with
- * live zeus run status, rule chips (disabled ones flagged — the orchestrator
- * skips them silently), frozen services, fault events on demand, results or
- * the zeus fallback when terminal, failure reasons, and per-phase actions.
- */
 import { phaseStatusPill } from "@/lib/status-kinds";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
 import { useZeusRun } from "@/lib/use-zeus-run";

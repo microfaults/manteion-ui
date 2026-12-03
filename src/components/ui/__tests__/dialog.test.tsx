@@ -1,5 +1,12 @@
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  Dialog as DialogRoot,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -77,5 +84,37 @@ describe("Dialog", () => {
     expect(cls).toContain("z-dialog");
     expect(cls).toContain("bg-popover");
     expect(cls).toContain("rounded-xl");
+  });
+});
+
+describe("Dialog focus return with an autofocused field", () => {
+  function Compound() {
+    const [open, setOpen] = useState(false);
+    return (
+      <>
+        <Button onClick={() => setOpen(true)}>New dataset</Button>
+        <DialogRoot open={open} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>New dataset</DialogTitle>
+              <DialogDescription>Creates an empty dataset shell.</DialogDescription>
+            </DialogHeader>
+            {/* biome-ignore lint/a11y/noAutofocus: the case under test */}
+            <Input aria-label="Name" autoFocus />
+          </DialogContent>
+        </DialogRoot>
+      </>
+    );
+  }
+
+  it("returns focus to the opener even when a field took focus on mount", async () => {
+    const user = userEvent.setup();
+    render(<Compound />);
+    const opener = screen.getByRole("button", { name: "New dataset" });
+    await user.click(opener);
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Name" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 });

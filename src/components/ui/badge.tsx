@@ -62,7 +62,12 @@ function isStatus(variant: BadgeProps["variant"]): variant is StatusVariant {
 function Badge({ className, variant, mono, icon: Icon, children, ...props }: BadgeProps) {
   if (isStatus(variant)) {
     return (
-      <StatusPill kind={STATUS_KIND[variant]} label={children ?? undefined} className={className} />
+      <StatusPill
+        {...props}
+        kind={STATUS_KIND[variant]}
+        label={children ?? undefined}
+        className={className}
+      />
     );
   }
   return (

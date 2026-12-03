@@ -1,3 +1,9 @@
+/**
+ * Experiment detail (artboard `Main`): header + lifecycle actions, stat
+ * cards from the results rollup, and Overview / Phases / Observability tabs.
+ * Polls every 5 s while running — the cadence expctl uses in production.
+ */
+
 import { ExperimentActions } from "@/components/experiments/experiment-actions";
 import { latencyDecimals, phasesProvenance } from "@/components/experiments/phase-row-results";
 import { type PhaseAction, PhaseTimeline } from "@/components/experiments/phase-timeline";
@@ -10,11 +16,6 @@ import { describeApiError } from "@/lib/api-errors";
 import { IS_MOCK } from "@/lib/env";
 import type { RuleRef } from "@/lib/experiment-draft";
 import { type GrafanaMetric, grafanaDashboardUrl, grafanaPanelSrc } from "@/lib/grafana";
-/**
- * Experiment detail (artboard `Main`): header + lifecycle actions, stat
- * cards from the results rollup, and Overview / Phases / Observability tabs.
- * Polls every 5 s while running — the cadence expctl uses in production.
- */
 import { experimentStatusPill } from "@/lib/status-kinds";
 import { formatCount, formatDurationMs, formatLatencyUs, formatRelative } from "@/lib/utils";
 import {
@@ -144,7 +145,7 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
             {exp.description ? `${exp.description} · ` : ""}
             {exp.created_by ? `created by ${exp.created_by} · ` : ""}
             {exp.started_at ? "started " : "created "}
-            <span className="tabular-nums">{formatRelative(exp.started_at ?? exp.created_at)}</span>
+            <span className="tabular-nums">{formatRelative(exp.started_at || exp.created_at)}</span>
           </p>
           {exp.hypothesis ? (
             <p className="mt-1 text-sm">

@@ -21,12 +21,19 @@ export function Shell({ children }: ShellProps) {
   }
   // Demo build: the narrow-screen notice spans the full width; the
   // simulated-data bar sits above <main>, beside the sidebar.
+  // Below the nav breakpoint the content column scrolls sideways on its own
+  // instead of widening the document: a document wider than the phone makes
+  // the layout viewport larger than the visible one, and lists, popovers and
+  // dialogs (positioned against the layout viewport) then open off-screen.
   return (
     <div className="flex h-full min-h-screen flex-col bg-background">
       <DesktopNotice />
       <div className="flex flex-1">
         <Sidebar />
-        <div className="flex min-w-0 flex-1 flex-col">
+        <div
+          data-testid="shell-content"
+          className="flex min-w-0 flex-1 flex-col max-nav:overflow-x-auto"
+        >
           <SimulatedBar />
           {main}
         </div>

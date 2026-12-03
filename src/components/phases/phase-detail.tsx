@@ -1,3 +1,11 @@
+/**
+ * Phase detail (artboard `PhaseDetail`): the logical unit of operation.
+ * Header + time-based progress, per-workflow rows (one zeus run / attack
+ * each with live status), faults in effect + fault events, the zeus
+ * run.state timeline observed while polling, and results (harvested, else
+ * zeus run stats) once the phase is terminal.
+ */
+
 import { AcceleratedTag } from "@/components/experiments/accelerated-tag";
 import {
   MetricsGrid,
@@ -23,13 +31,6 @@ import { describeApiError } from "@/lib/api-errors";
 import type { PhaseFinalStatus } from "@/lib/api/phases";
 import { IS_MOCK } from "@/lib/env";
 import { phaseDatasetIds, phaseProgress } from "@/lib/phase-metrics";
-/**
- * Phase detail (artboard `PhaseDetail`): the logical unit of operation.
- * Header + time-based progress, per-workflow rows (one zeus run / attack
- * each with live status), faults in effect + fault events, the zeus
- * run.state timeline observed while polling, and results (harvested, else
- * zeus run stats) once the phase is terminal.
- */
 import { phaseStatusPill } from "@/lib/status-kinds";
 import { useFinalRefetch } from "@/lib/use-final-refetch";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";

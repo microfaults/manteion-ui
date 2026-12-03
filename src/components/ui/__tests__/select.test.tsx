@@ -122,6 +122,30 @@ describe("Select", () => {
     );
   });
 
+  it("Tab from an open list counts a summary as a stop and skips fields in a closed details", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <details>
+          <summary>Advanced</summary>
+          <button type="button">hidden inside</button>
+        </details>
+        <Select aria-label="Start policy" value="always_start" options={["always_start"]} />
+        <details>
+          <summary>More</summary>
+          <input aria-label="collapsed field" />
+        </details>
+      </>,
+    );
+    const policy = screen.getByRole("combobox", { name: "Start policy" });
+    await user.click(policy);
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Advanced"));
+    await user.click(policy);
+    await user.keyboard("{Tab}");
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("More"));
+  });
+
   it("disabled options can't be picked", async () => {
     const user = userEvent.setup();
     const onValueChange = vi.fn();
