@@ -42,6 +42,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 
+const runningPollMs = () => (IS_MOCK ? 1_000 : 5_000);
+
 const TABS = [
   { value: "overview", label: "Overview" },
   { value: "phases", label: "Phases" },
@@ -69,7 +71,9 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
   const experiment = useQuery({
     queryKey: ["experiment", experimentId],
     queryFn: () => experimentsApi.getExperiment(experimentId),
-    refetchInterval: (q) => (q.state.data?.status === "running" ? 5_000 : false),
+    // The mock engine moves a phase on every 8 s, so a demo run polls each
+    // second to show the next phase on time; a real run keeps 5 s.
+    refetchInterval: (q) => (q.state.data?.status === "running" ? runningPollMs() : false),
     retry: false,
   });
   const exp = experiment.data;
@@ -85,7 +89,7 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
     queryKey: ["experiment-results", experimentId, terminalCount],
     queryFn: () => experimentsApi.getExperimentResults(experimentId),
     enabled: measured,
-    refetchInterval: running ? 5_000 : false,
+    refetchInterval: running ? runningPollMs() : false,
     placeholderData: (prev, prevQuery) =>
       prevQuery?.queryKey[1] === experimentId ? prev : undefined,
     retry: false,

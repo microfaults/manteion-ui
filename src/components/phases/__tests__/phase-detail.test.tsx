@@ -255,9 +255,9 @@ describe("PhaseDetail", () => {
 
     engine.driven.add("ph-iso");
     renderWithRouter(<PhaseDetail phaseId="ph-iso" now={NOW} />);
-    // An engine-driven phase ends after the 8 s step, so it is measured against that.
+    // An engine-driven phase ends after the 8 s step: measured against it, never past it.
     const mockTiming = await screen.findByText(
-      byTextContent(/3 min 24 s \/ 8 s · 100% · time-based/),
+      byTextContent(/^8 s \/ 8 s · 100% · time-based/),
     );
     const tag = within(mockTiming).getByText("accelerated");
     expect(tag.getAttribute("title")).toBe("Phases advance every 8 seconds in this simulation");

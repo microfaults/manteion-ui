@@ -37,3 +37,10 @@ describe("ServiceRow", () => {
     expect(screen.getByText("Unknown").className).toContain("sr-only");
   });
 });
+
+describe("ServiceRow containment", () => {
+  it("positions its root, so the hidden status word stays inside the row", () => {
+    const { container } = render(<ServiceRow name="cartservice" status="down" />);
+    expect((container.firstElementChild as HTMLElement).className.split(" ")).toContain("relative");
+  });
+});

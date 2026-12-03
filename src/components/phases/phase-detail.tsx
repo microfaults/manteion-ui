@@ -61,6 +61,10 @@ const SECTION =
 const shortId = (id: string) => (id.length > 10 ? `${id.slice(0, 10)}…` : id);
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour12: false });
 
+/** The mock engine ends a phase after 8 s, so the demo polls each second to
+ *  show the end on time; a real phase keeps 5 s. */
+const activePollMs = () => (IS_MOCK ? 1_000 : 5_000);
+
 interface PhaseDetailProps {
   phaseId: string;
   /** Clock override for deterministic progress (tests). */
@@ -76,7 +80,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
     queryKey: ["phase-detail", phaseId],
     queryFn: () => phasesApi.getPhaseDetail(phaseId),
     refetchInterval: (q) =>
-      q.state.data && ACTIVE_PHASE_STATUSES.has(q.state.data.status) ? 5_000 : false,
+      q.state.data && ACTIVE_PHASE_STATUSES.has(q.state.data.status) ? activePollMs() : false,
     retry: false,
   });
   const phase = detail.data;

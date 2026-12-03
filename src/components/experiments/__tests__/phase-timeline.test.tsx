@@ -351,6 +351,17 @@ describe("PhaseTimeline", () => {
       ).toBeTruthy();
     });
 
+    it("never reads past the 8 s step while the next poll is due", () => {
+      const exp = startInEngine();
+      env.isMock = true;
+      const start = Date.parse(exp.phases[0]?.started_at ?? "");
+      render(wrap(<PhaseTimeline experiment={exp} rules={[]} now={start + 11_000} />));
+      expect(
+        within(row("baseline")).getByText(byTextContent(/^8 s \/ 8 s · 100% · time-based/)),
+      ).toBeTruthy();
+      expect(screen.queryByText(/11 s \/ 8 s/)).toBeNull();
+    });
+
     it("keeps the plan's length in operator builds", () => {
       const exp = startInEngine();
       const start = Date.parse(exp.phases[0]?.started_at ?? "");

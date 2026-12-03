@@ -30,5 +30,11 @@ export function displayProgress(
   now: number = Date.now(),
 ): PhaseProgress | null {
   const accelerated = IS_MOCK && isEngineDrivenPhase(phase.id);
-  return phaseProgress(phase, now, accelerated ? MOCK_PHASE_STEP_MS : undefined);
+  const progress = phaseProgress(phase, now, accelerated ? MOCK_PHASE_STEP_MS : undefined);
+  // The engine ends the phase at the step; until the next poll shows that,
+  // never read past it ("11 s / 8 s").
+  if (progress && accelerated) {
+    return { ...progress, elapsedMs: Math.min(progress.elapsedMs, MOCK_PHASE_STEP_MS) };
+  }
+  return progress;
 }

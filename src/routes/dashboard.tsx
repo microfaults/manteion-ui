@@ -148,7 +148,7 @@ function DashboardPage() {
     <>
       <PageHeader title="Dashboard" />
 
-      <div className="flex-1 overflow-y-auto px-6 py-6">
+      <div className="relative flex-1 overflow-y-auto px-6 py-6">
         <p className="-mt-2 mb-6 max-w-2xl text-sm text-muted-foreground">
           Platform health at a glance — services, active experiments, active faults.
         </p>
@@ -335,7 +335,7 @@ function DashboardPage() {
                 </p>
               )}
             </CardHeader>
-            <CardContent className="max-h-[28rem] space-y-0 overflow-y-auto px-3 pr-1">
+            <CardContent className="relative max-h-[28rem] space-y-0 overflow-y-auto px-3 pr-1">
               {instances.isLoading ||
               (servicesPanel.rows.length === 0 && servicesFromMetrics.isLoading) ? (
                 <ul aria-busy="true" aria-label="Loading services">

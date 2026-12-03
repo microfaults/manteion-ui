@@ -245,7 +245,7 @@ export function DataTable<Row>({
     <div
       data-density={density}
       className={cn(
-        "flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground",
+        "relative flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground",
         className,
       )}
     >

@@ -264,6 +264,24 @@ describe("Dashboard", () => {
     vi.mocked(fetchDashboardPrometheusBundle).mockReset();
   });
 
+  it("keeps visually hidden text inside its own scroll areas, so the window never scrolls", async () => {
+    renderDashboard();
+    const table = await screen.findByRole("table", { name: "Recent experiments" });
+    // Every scroll area on the page is a containing block for the absolute
+    // sr-only text inside it (the table caption, the hidden status words).
+    let el: HTMLElement | null = table;
+    const scrollers: HTMLElement[] = [];
+    while (el) {
+      if (/overflow-y-auto/.test(el.className)) scrollers.push(el);
+      el = el.parentElement;
+    }
+    expect(scrollers.length).toBeGreaterThan(0);
+    for (const s of scrollers) expect(s.className.split(" ")).toContain("relative");
+    const services = (await screen.findByText("Services")).closest(".rounded-lg") as HTMLElement;
+    const list = services.querySelector(".overflow-y-auto") as HTMLElement;
+    expect(list.className.split(" ")).toContain("relative");
+  });
+
   describe("loading, empty and error states", () => {
     it("shows skeleton rows in both panels while they load, never a bare Loading…", async () => {
       vi.mocked(experimentsApi.listExperimentsLenient).mockImplementationOnce(

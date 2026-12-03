@@ -305,3 +305,13 @@ describe("DataTable narrow columns and order", () => {
     expect(names).toEqual(["z", "y", "x"]);
   });
 });
+
+describe("DataTable containment", () => {
+  it("positions its frame, so the visually hidden caption never stretches the page", () => {
+    render(<DataTable caption="Things" columns={[{ key: "name", header: "Name" }]} rows={[]} />);
+    const caption = screen.getByText("Things");
+    expect(caption.className).toContain("sr-only");
+    const frame = caption.closest("table")?.parentElement?.parentElement as HTMLElement;
+    expect(frame.className.split(" ")).toContain("relative");
+  });
+});

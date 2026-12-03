@@ -48,7 +48,7 @@ export function ServiceRow({
   // Only an object payload renders the indicator — boolean true/false is a presence hint.
   const cacheBoxInfo = cacheBox && typeof cacheBox === "object" ? (cacheBox as CacheBoxInfo) : null;
   const className = cn(
-    "flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left sm:min-h-12",
+    "relative flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-left sm:min-h-12",
     selected && "bg-primary-muted",
     interactive &&
       "cursor-pointer transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
