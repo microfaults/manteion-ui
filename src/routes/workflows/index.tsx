@@ -1,4 +1,4 @@
-import { Topbar } from "@/components/layout/topbar";
+import { PageHeader } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -73,9 +73,9 @@ function WorkflowsPage() {
 
   return (
     <>
-      <Topbar
-        breadcrumbs={["online-boutique", "Workflows"]}
-        action={
+      <PageHeader
+        title="Workflows"
+        actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="size-4" />
             New workflow
@@ -83,12 +83,9 @@ function WorkflowsPage() {
         }
       />
       <div className="flex-1 overflow-y-auto px-6 py-6">
-        <div className="mb-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Workflows</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            DSL v2 workflow definitions for load generation.
-          </p>
-        </div>
+        <p className="mb-1 text-sm text-muted-foreground">
+          DSL v2 workflow definitions for load generation.
+        </p>
 
         <div className="mb-4 mt-6 flex max-w-md items-center gap-2">
           <div className="relative w-full">

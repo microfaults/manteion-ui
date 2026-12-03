@@ -1,4 +1,5 @@
-import { Topbar } from "@/components/layout/topbar";
+import { ListDetail } from "@/components/layout/list-detail";
+import { PageHeader } from "@/components/layout/topbar";
 import { CacheBoxBadge } from "@/components/services/service-badges";
 import { ServiceDetailPanel } from "@/components/services/service-detail-panel";
 import { groupRow, instanceRow, listHeader } from "@/components/services/services-page.styles";
@@ -13,6 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { rulesApi, servicesApi } from "@/lib/api";
+import { useDetailSelection } from "@/lib/use-detail-selection";
 import type { SDKInstance } from "@/types/api";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, Search } from "lucide-react";
@@ -39,7 +41,7 @@ function onActivate(handler: () => void) {
 
 export function ServicesPage() {
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { selected: selectedId, select } = useDetailSelection();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   const { data, isLoading, isError } = useQuery({
@@ -92,149 +94,150 @@ export function ServicesPage() {
   }
 
   function closePanel() {
-    setSelectedId(null);
+    select(null);
   }
 
   return (
     <>
-      <Topbar breadcrumbs={["Services"]} />
+      <PageHeader title="Services" />
 
-      <div className="flex flex-1 gap-6 overflow-hidden p-6">
-        {/* Left pane */}
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <div className={listHeader()}>
-            {data ? (
-              <span className="text-xs text-muted-foreground">
-                {totalInstances} instance{totalInstances === 1 ? "" : "s"} &nbsp;·&nbsp;{" "}
-                {totalServices} service{totalServices === 1 ? "" : "s"}
-              </span>
-            ) : (
-              <span />
-            )}
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search services…"
-                className="h-7 w-44 pl-8 text-xs"
-              />
+      <ListDetail
+        open={selectedId !== null}
+        onClose={closePanel}
+        activeId={selectedId}
+        list={
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+            <div className={listHeader()}>
+              {data ? (
+                <span className="text-xs text-muted-foreground">
+                  {totalInstances} instance{totalInstances === 1 ? "" : "s"} &nbsp;·&nbsp;{" "}
+                  {totalServices} service{totalServices === 1 ? "" : "s"}
+                </span>
+              ) : (
+                <span />
+              )}
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search services…"
+                  className="h-7 w-44 pl-8 text-xs"
+                />
+              </div>
             </div>
-          </div>
 
-          <div className="flex-1 overflow-hidden rounded-lg border">
-            <div className="h-full overflow-y-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Instance ID</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Version</TableHead>
-                    <TableHead>Last poll</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {isLoading && (
+            <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
+              <div className="h-full overflow-y-auto">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                      <TableCell colSpan={4} className="text-muted-foreground">
-                        Loading…
-                      </TableCell>
+                      <TableHead>Instance ID</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Version</TableHead>
+                      <TableHead>Last poll</TableHead>
                     </TableRow>
-                  )}
-                  {isError && (
-                    <TableRow>
-                      <TableCell colSpan={4} className="text-muted-foreground">
-                        Could not reach manteion.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {!isLoading && !isError && grouped.length === 0 && (
-                    <TableRow>
-                      <TableCell colSpan={4} className="text-muted-foreground">
-                        {search
-                          ? "No instances match your search."
-                          : "No SDK instances registered."}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  {grouped.map(([service, instances]) => {
-                    const isCollapsed = !!collapsed[service];
-                    return (
-                      <Fragment key={service}>
-                        <TableRow
-                          className={groupRow()}
-                          onClick={() => toggleGroup(service)}
-                          onKeyDown={onActivate(() => toggleGroup(service))}
-                          tabIndex={0}
-                          aria-expanded={!isCollapsed}
-                        >
-                          <TableCell colSpan={4} className="font-medium">
-                            <span className="inline-flex items-center gap-1.5">
-                              {isCollapsed ? (
-                                <ChevronRight className="size-3.5 text-muted-foreground" />
-                              ) : (
-                                <ChevronDown className="size-3.5 text-muted-foreground" />
-                              )}
-                              <span>{service}</span>
-                              <span className="ml-1 text-xs font-normal text-muted-foreground">
-                                {instances.length} instance{instances.length === 1 ? "" : "s"}
+                  </TableHeader>
+                  <TableBody>
+                    {isLoading && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-muted-foreground">
+                          Loading…
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {isError && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-muted-foreground">
+                          Could not reach manteion.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {!isLoading && !isError && grouped.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={4} className="text-muted-foreground">
+                          {search
+                            ? "No instances match your search."
+                            : "No SDK instances registered."}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                    {grouped.map(([service, instances]) => {
+                      const isCollapsed = !!collapsed[service];
+                      return (
+                        <Fragment key={service}>
+                          <TableRow
+                            className={groupRow()}
+                            onClick={() => toggleGroup(service)}
+                            onKeyDown={onActivate(() => toggleGroup(service))}
+                            tabIndex={0}
+                            aria-expanded={!isCollapsed}
+                          >
+                            <TableCell colSpan={4} className="font-medium">
+                              <span className="inline-flex items-center gap-1.5">
+                                {isCollapsed ? (
+                                  <ChevronRight className="size-3.5 text-muted-foreground" />
+                                ) : (
+                                  <ChevronDown className="size-3.5 text-muted-foreground" />
+                                )}
+                                <span>{service}</span>
+                                <span className="ml-1 text-xs font-normal text-muted-foreground">
+                                  {instances.length} instance{instances.length === 1 ? "" : "s"}
+                                </span>
                               </span>
-                            </span>
-                          </TableCell>
-                        </TableRow>
-                        {!isCollapsed &&
-                          instances.map((i) => (
-                            <TableRow
-                              key={i.id}
-                              data-selected={selectedId === i.id || undefined}
-                              className={instanceRow()}
-                              onClick={() => setSelectedId(i.id)}
-                              onKeyDown={onActivate(() => setSelectedId(i.id))}
-                              tabIndex={0}
-                              aria-current={selectedId === i.id || undefined}
-                            >
-                              <TableCell className="font-mono text-xs">{i.id}</TableCell>
-                              <TableCell>
-                                <div className="flex items-center gap-2">
-                                  <StatusDot status={dotStatus(i.status)} label={i.status ?? "—"} />
-                                  {cacheBoxServices.has(i.service) && i.status !== "dead" && (
-                                    <CacheBoxBadge />
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell className="font-mono text-xs">
-                                {i.version ?? "—"}
-                              </TableCell>
-                              <TableCell className="font-mono text-xs text-muted-foreground">
-                                {i.last_poll_at ?? "—"}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                      </Fragment>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+                            </TableCell>
+                          </TableRow>
+                          {!isCollapsed &&
+                            instances.map((i) => (
+                              <TableRow
+                                key={i.id}
+                                data-row-id={i.id}
+                                data-selected={selectedId === i.id || undefined}
+                                className={instanceRow()}
+                                onClick={() => select(i.id)}
+                                onKeyDown={onActivate(() => select(i.id))}
+                                tabIndex={0}
+                                aria-current={selectedId === i.id || undefined}
+                              >
+                                <TableCell className="font-mono text-xs">{i.id}</TableCell>
+                                <TableCell>
+                                  <div className="flex items-center gap-2">
+                                    <StatusDot
+                                      status={dotStatus(i.status)}
+                                      label={i.status ?? "—"}
+                                    />
+                                    {cacheBoxServices.has(i.service) && i.status !== "dead" && (
+                                      <CacheBoxBadge />
+                                    )}
+                                  </div>
+                                </TableCell>
+                                <TableCell className="font-mono text-xs">
+                                  {i.version ?? "—"}
+                                </TableCell>
+                                <TableCell className="font-mono text-xs text-muted-foreground">
+                                  {i.last_poll_at ?? "—"}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                        </Fragment>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             </div>
           </div>
-        </div>
-
-        {/* Right pane — always visible card */}
-        <div className="flex w-96 min-w-96 flex-col overflow-hidden rounded-lg border bg-card">
-          {selectedId ? (
+        }
+        panel={
+          selectedId !== null ? (
             <ServiceDetailPanel
               instanceId={selectedId}
               fallbackService={selectedInstance?.service}
               onClose={closePanel}
             />
-          ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
-              <span className="text-[32px] opacity-40">⬡</span>
-              <span>Select an instance to inspect it</span>
-            </div>
-          )}
-        </div>
-      </div>
+          ) : null
+        }
+      />
     </>
   );
 }

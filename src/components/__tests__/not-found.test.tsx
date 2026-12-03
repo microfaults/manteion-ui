@@ -8,6 +8,8 @@ describe("NotFound", () => {
   it("says the page does not exist and links to the dashboard", async () => {
     renderWithRouter(<NotFound />, "/no/such/page");
     expect(await screen.findByText("This page does not exist.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Page not found");
+    expect(document.title).toBe("Page not found · Manteion");
     expect(screen.getByRole("link", { name: /dashboard/i }).getAttribute("href")).toBe(
       "/dashboard",
     );

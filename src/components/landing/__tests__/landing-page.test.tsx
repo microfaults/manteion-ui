@@ -1,4 +1,5 @@
 import { LandingPage } from "@/components/landing/landing-page";
+import { DEMO_COPY } from "@/components/layout/demo-copy";
 import { ApiError } from "@/lib/api/client";
 import { startSampleExperiment } from "@/lib/sample-experiment";
 import { Route as RootRoute } from "@/routes/__root";
@@ -78,11 +79,12 @@ describe("LandingPage", () => {
     const h1 = await screen.findByRole("heading", { level: 1 });
     expect(h1.textContent).toBe("Change one thing. Hold the traffic. Measure what moved.");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(
-      screen.getByText(
-        "This site runs on simulated data. No cluster is attached, so every service, run and number in the console is generated in your browser, except the sample run, which replays figures recorded on the real testbed.",
-      ),
-    ).toBeTruthy();
+    // The demo notice's card says what is simulated and what is recorded, once.
+    const card = screen.getByRole("complementary", { name: DEMO_COPY.simulated.title });
+    expect(card.id).toBe("about");
+    expect(within(card).getByRole("heading", { level: 2 })).toBeTruthy();
+    expect(within(card).getAllByRole("term")).toHaveLength(3);
+    expect(screen.getAllByText(DEMO_COPY.simulated.body)).toHaveLength(1);
     expect(
       screen.getByRole("heading", {
         name: "50 ms added at one service, 354 ms added at the edge",
@@ -101,6 +103,12 @@ describe("LandingPage", () => {
     const simulated = screen.getByText("Simulated data", { selector: "header span" });
     expect(simulated.className).not.toContain("status-degraded");
     expect(simulated.querySelector("svg")).toBeNull();
+    // The footer repeats the label and links to the card.
+    const footer = screen.getByRole("contentinfo");
+    expect(footer.textContent).toContain("Simulated data");
+    expect(within(footer).getByRole("link", { name: "About this demo" }).getAttribute("href")).toBe(
+      "/#about",
+    );
   });
 
   it("draws the Online Boutique diagram with only the services in the example", async () => {

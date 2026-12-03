@@ -19,5 +19,5 @@ export function renderWithRouter(ui: React.ReactNode, path = "/") {
     routeTree: rootRoute,
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  return render(<RouterProvider router={router as never} />);
+  return { ...render(<RouterProvider router={router as never} />), router };
 }

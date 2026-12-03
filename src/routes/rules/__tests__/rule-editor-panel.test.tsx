@@ -67,11 +67,19 @@ function wrapper({ children }: { children: React.ReactNode }) {
 function renderPanel(props: Partial<Parameters<typeof RuleEditorPanel>[0]> = {}) {
   const onSaved = vi.fn();
   const onDeleted = vi.fn();
+  const onClose = vi.fn();
   render(
-    <RuleEditorPanel ruleId={null} isNew onSaved={onSaved} onDeleted={onDeleted} {...props} />,
+    <RuleEditorPanel
+      ruleId={null}
+      isNew
+      onSaved={onSaved}
+      onDeleted={onDeleted}
+      onClose={onClose}
+      {...props}
+    />,
     { wrapper },
   );
-  return { onSaved, onDeleted };
+  return { onSaved, onDeleted, onClose };
 }
 
 const saveButton = () => screen.getByRole("button", { name: /^save$/i }) as HTMLButtonElement;
@@ -261,6 +269,29 @@ describe("RuleEditorPanel — existing rule", () => {
     vi.mocked(rulesApi.getRule).mockImplementation(() => new Promise(() => {}));
     renderPanel({ isNew: false, ruleId: "rule-001" });
     expect(screen.getByText("Loading…")).toBeTruthy();
+  });
+
+  it("closes from the panel's close button", async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderPanel({ isNew: false, ruleId: "rule-001" });
+    await screen.findByDisplayValue("hang-productcatalogservice");
+    expect(
+      screen.getByRole("heading", { level: 2, name: "hang-productcatalogservice" }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Close panel" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("says the rule is gone instead of offering a blank form", async () => {
+    const user = userEvent.setup();
+    vi.mocked(rulesApi.getRule).mockRejectedValue(
+      new ApiError(404, "/api/v1/rules/rule-404", { error: "not found" }),
+    );
+    const { onDeleted } = renderPanel({ isNew: false, ruleId: "rule-404" });
+    expect(await screen.findByText("Rule not found")).toBeTruthy();
+    expect(screen.queryByLabelText("Name")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Clear selection" }));
+    expect(onDeleted).toHaveBeenCalledOnce();
   });
 
   it("populates name after load", async () => {

@@ -1,22 +1,27 @@
+import { IconButton } from "@/components/ui/button";
+import { ENV_NAME } from "@/lib/environment";
 import { cn } from "@/lib/utils";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 import {
   Activity,
   BarChart3,
   Database,
   FlaskConical,
   Layers,
+  type LucideIcon,
   Network,
+  PanelLeftClose,
+  PanelLeftOpen,
   Settings2,
   ShieldAlert,
   Workflow,
 } from "lucide-react";
-import type { ComponentType, SVGProps } from "react";
+import { SidebarItem } from "./sidebar-item";
 
 interface NavItem {
   to: string;
   label: string;
-  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  icon: LucideIcon;
 }
 
 interface NavSection {
@@ -24,7 +29,7 @@ interface NavSection {
   items: NavItem[];
 }
 
-const sections: NavSection[] = [
+export const NAV_SECTIONS: NavSection[] = [
   {
     title: "Observe",
     items: [
@@ -54,66 +59,98 @@ const sections: NavSection[] = [
   },
 ];
 
-export function Sidebar() {
-  const routerState = useRouterState();
-  const currentPath = routerState.location.pathname;
-  const env = (import.meta.env?.VITE_DEFAULT_ENV as string | undefined) ?? "online-boutique";
+interface SidebarProps {
+  /** The 56px icon rail. */
+  collapsed?: boolean;
+  /** Shows the collapse button in the foot. */
+  onToggle?: () => void;
+  /** Called when a nav item is clicked (the drawer closes). */
+  onNavigate?: () => void;
+  className?: string;
+}
+
+export function Sidebar({ collapsed = false, onToggle, onNavigate, className }: SidebarProps) {
+  const currentPath = useRouterState({ select: (s) => s.location.pathname });
 
   return (
     <nav
       aria-label="Primary"
-      className="flex h-full w-60 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground"
+      className={cn(
+        "flex min-h-0 w-sidebar shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-slow ease-standard",
+        collapsed && "w-rail",
+        className,
+      )}
     >
-      {/* Brand + environment */}
-      <div className="border-b border-sidebar-border px-5 py-5">
-        <div className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-          <img src="/favicon.svg" alt="" className="size-5" />
-          Manteion
+      <div
+        className={cn(
+          "flex h-topbar shrink-0 items-center gap-2 border-b border-sidebar-border px-4",
+          collapsed && "justify-center px-0",
+        )}
+      >
+        <img src="/favicon.svg" alt="" className="size-5 shrink-0" />
+        <div className={cn("grid min-w-0", collapsed && "sr-only")}>
+          <span className="text-[0.9375rem] font-semibold leading-5 tracking-[-0.01em]">
+            Manteion
+          </span>
+          <span className="truncate font-mono text-[0.6875rem] leading-4 text-sidebar-muted">
+            {ENV_NAME}
+          </span>
         </div>
-        <div className="mt-1 text-xs text-sidebar-muted">{env}</div>
       </div>
 
-      {/* Nav sections */}
-      <div className="flex-1 overflow-y-auto px-2 py-4">
-        {sections.map((section) => (
-          <div key={section.title} className="mb-4">
-            <div className="mb-1 px-3 text-[10px] leading-normal font-semibold uppercase tracking-wider text-sidebar-muted">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
+        {NAV_SECTIONS.map((section) => (
+          <div
+            key={section.title}
+            className={cn(
+              "mb-4 grid gap-0.5",
+              collapsed && "mb-2 border-b border-sidebar-border pb-2 last:mb-0 last:border-b-0",
+            )}
+          >
+            <div
+              className={cn(
+                "px-3 pb-1 font-mono text-mono-label uppercase text-sidebar-muted",
+                collapsed && "sr-only",
+              )}
+            >
               {section.title}
             </div>
-            <ul>
-              {section.items.map((item) => {
-                const isActive = currentPath === item.to || currentPath.startsWith(`${item.to}/`);
-                const Icon = item.icon;
-                return (
-                  <li key={item.to}>
-                    <Link
-                      to={item.to}
-                      className={cn(
-                        "relative flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                        isActive
-                          ? "bg-sidebar-accent text-sidebar-foreground"
-                          : "text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground",
-                      )}
-                    >
-                      {isActive && (
-                        <span
-                          aria-hidden
-                          className="absolute inset-y-1 left-0 w-0.5 rounded-r bg-sidebar-primary"
-                        />
-                      )}
-                      <Icon className="size-4 shrink-0" aria-hidden />
-                      <span>{item.label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
+            <ul className="grid gap-0.5">
+              {section.items.map((item) => (
+                <li key={item.to}>
+                  <SidebarItem
+                    to={item.to}
+                    label={item.label}
+                    icon={item.icon}
+                    active={currentPath === item.to || currentPath.startsWith(`${item.to}/`)}
+                    collapsed={collapsed}
+                    onNavigate={onNavigate}
+                  />
+                </li>
+              ))}
             </ul>
           </div>
         ))}
       </div>
 
-      <div className="border-t border-sidebar-border px-5 py-3 text-[10px] leading-normal text-sidebar-muted">
-        manteion-ui · v0.1
+      <div
+        className={cn(
+          "flex shrink-0 items-center justify-between gap-2 border-t border-sidebar-border py-2 pl-4 pr-2 text-small text-sidebar-muted",
+          collapsed && "justify-center px-0",
+        )}
+      >
+        {collapsed ? null : <span className="truncate">manteion-ui · v0.1</span>}
+        {onToggle ? (
+          <IconButton
+            icon={collapsed ? PanelLeftOpen : PanelLeftClose}
+            label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            size="sm"
+            shortcut="["
+            tooltipSide={collapsed ? "right" : "top"}
+            onClick={onToggle}
+            className="text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground"
+          />
+        ) : null}
       </div>
     </nav>
   );

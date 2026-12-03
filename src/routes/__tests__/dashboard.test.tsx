@@ -37,6 +37,10 @@ describe("Dashboard", () => {
     expect(screen.getByText("cache-box replay · all services · last 30m")).toBeTruthy();
     // Same range suffix as the other tiles.
     expect(screen.getByText("platform total · last 30m")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      "Dashboard",
+    ]);
+    expect(document.title).toBe("Dashboard · Manteion");
   });
 
   it("names each service in full and prints each version with one v", async () => {

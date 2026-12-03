@@ -1,5 +1,5 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Topbar } from "@/components/layout/topbar";
+import { type Crumb, PageHeader } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,6 +15,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+
+const WORKFLOW_CRUMBS: Crumb[] = [{ label: "Workflows", to: "/workflows" }];
 
 export const Route = createFileRoute("/workflows/$workflowId")({
   component: WorkflowDetailPage,
@@ -58,9 +60,7 @@ function WorkflowDetailPage() {
   if (isLoading) {
     return (
       <>
-        <Topbar
-          breadcrumbs={["online-boutique", { label: "Workflows", to: "/workflows" }, workflowId]}
-        />
+        <PageHeader title={workflowId} crumbs={WORKFLOW_CRUMBS} mono />
         <div className="flex-1 overflow-y-auto px-6 py-6 text-sm text-muted-foreground">
           Loading…
         </div>
@@ -71,9 +71,7 @@ function WorkflowDetailPage() {
   if (isError || !data) {
     return (
       <>
-        <Topbar
-          breadcrumbs={["online-boutique", { label: "Workflows", to: "/workflows" }, workflowId]}
-        />
+        <PageHeader title={workflowId} crumbs={WORKFLOW_CRUMBS} mono />
         <div className="flex-1 overflow-y-auto px-6 py-6">
           <p className="text-sm text-muted-foreground">
             Workflow <code className="font-mono">{workflowId}</code> not found.{" "}
@@ -89,9 +87,11 @@ function WorkflowDetailPage() {
 
   return (
     <>
-      <Topbar
-        breadcrumbs={["online-boutique", { label: "Workflows", to: "/workflows" }, workflowId]}
-        action={
+      <PageHeader
+        title={workflowId}
+        crumbs={WORKFLOW_CRUMBS}
+        mono
+        actions={
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -180,7 +180,7 @@ function WorkflowHeader({ workflow }: { workflow: Workflow }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="font-mono text-2xl font-semibold tracking-tight">{workflow.name}</h1>
+        <h2 className="font-mono text-2xl font-semibold tracking-tight">{workflow.name}</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           {workflow.version} · targets{" "}
           <span className="font-mono text-mono">{workflow.targets.join(", ")}</span> ·{" "}

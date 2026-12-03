@@ -1,5 +1,5 @@
 import { NewExperimentButton } from "@/components/experiments/new-experiment-button";
-import { Topbar } from "@/components/layout/topbar";
+import { PageHeader } from "@/components/layout/topbar";
 import { PhaseHoverCard } from "@/components/phase-hover-card";
 import { PhasePill } from "@/components/phase-pill";
 import { StatusPill } from "@/components/status-pill";
@@ -45,7 +45,7 @@ function ExperimentsPage() {
 
   return (
     <>
-      <Topbar breadcrumbs={["Experiments"]} action={<NewExperimentButton />} />
+      <PageHeader title="Experiments" actions={<NewExperimentButton />} />
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <Card>
           <CardContent className="p-0">

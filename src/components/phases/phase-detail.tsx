@@ -162,7 +162,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
         <PhasePill name={phase.name} status={phase.status} widthPx={16} className="mt-1.5 h-6" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-mono text-lg font-semibold">{phase.name}</h1>
+            <h2 className="font-mono text-lg font-semibold">{phase.name}</h2>
             <StatusPill {...phaseStatusPill(phase.status)} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">

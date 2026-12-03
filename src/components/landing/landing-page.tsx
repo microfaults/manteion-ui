@@ -3,8 +3,12 @@
  * on Online Boutique, the figures one real run measured, and a one-click start
  * of the sample experiment in the simulated console.
  */
+import { DEMO_COPY, DEMO_MODE } from "@/components/layout/demo-copy";
+import { ABOUT_ANCHOR, DemoNotice } from "@/components/layout/demo-notice";
+import { BRAND } from "@/components/layout/page-title";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Link as TextRouterLink } from "@/components/ui/link";
 import { ApiError } from "@/lib/api/client";
 import { startSampleExperiment } from "@/lib/sample-experiment";
 import { cn } from "@/lib/utils";
@@ -19,7 +23,7 @@ const GITHUB = "https://github.com/microfaults";
 
 export function LandingPage() {
   useEffect(() => {
-    document.title = "Manteion";
+    document.title = BRAND;
   }, []);
 
   return (
@@ -55,7 +59,7 @@ function TopBar() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-4">
-          <Badge variant="outline">Simulated data</Badge>
+          <Badge variant="outline">{DEMO_COPY[DEMO_MODE].label}</Badge>
           <ExternalLink href={GITHUB}>GitHub</ExternalLink>
           <Button asChild variant="primary" size="sm">
             <Link to="/dashboard">Open the console</Link>
@@ -116,17 +120,7 @@ function Hero() {
           </p>
         ) : null}
       </div>
-      <div className="mt-3 flex max-w-[660px] items-start gap-3 rounded-lg border border-border bg-card px-4 py-3">
-        <span
-          aria-hidden="true"
-          className="mt-1.5 size-2 flex-none rounded-full bg-status-degraded"
-        />
-        <span className="text-[13px] leading-5 text-muted-foreground">
-          This site runs on simulated data. No cluster is attached, so every service, run and number
-          in the console is generated in your browser, except the sample run, which replays figures
-          recorded on the real testbed.
-        </span>
-      </div>
+      <DemoNotice variant="card" className="mt-3" />
     </section>
   );
 }
@@ -299,8 +293,10 @@ function Footer() {
         )}
       >
         <span>
-          Manteion · faults-lab. The console on this site is a simulation; the figures above are
-          from the real testbed.
+          Manteion · faults-lab · {DEMO_COPY[DEMO_MODE].label} ·{" "}
+          <TextRouterLink to="/" hash={ABOUT_ANCHOR} variant="muted">
+            {DEMO_COPY[DEMO_MODE].link}
+          </TextRouterLink>
         </span>
         <ExternalLink href={GITHUB}>github.com/microfaults</ExternalLink>
       </div>
