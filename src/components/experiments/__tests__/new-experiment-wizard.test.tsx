@@ -168,6 +168,11 @@ describe("NewExperimentWizard", () => {
     });
     await pickOption(user, within(phase).getByLabelText("Workflow"), "checkout-burst");
     fireEvent.change(within(phase).getByLabelText("VUs"), { target: { value: "25" } });
+    // The rate is an arrival rate of journeys, never "rps"; the duration names its unit.
+    expect(within(phase).getByLabelText("Rate, journeys per second")).toBeTruthy();
+    expect(within(phase).getByText("Journeys/s")).toBeTruthy();
+    expect(within(phase).getByLabelText("Duration (s)")).toBeTruthy();
+    expect(within(phase).queryByLabelText(/rps/i)).toBeNull();
     const preflight = screen.getByRole("complementary", { name: /preflight/i });
     expect(await within(preflight).findByText(/no services touched/i)).toBeTruthy();
     expect(within(preflight).getByText(/no datasets referenced/i)).toBeTruthy();

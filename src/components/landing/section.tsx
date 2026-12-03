@@ -19,18 +19,20 @@ export function Eyebrow({ children, className }: { children: ReactNode; classNam
   );
 }
 
-/** A bordered band with an eyebrow and an `h2`. */
+/** A bordered band with an eyebrow and an `h2`; `id` makes it a link target. */
 export function LandingSection({
+  id,
   eyebrow,
   title,
   children,
 }: {
+  id?: string;
   eyebrow: string;
   title: string;
   children: ReactNode;
 }) {
   return (
-    <section className="border-t border-border">
+    <section id={id} className={cn("border-t border-border", id && "scroll-mt-4")}>
       <div className={cn(COLUMN, "flex flex-col gap-2 py-14")}>
         <Eyebrow>{eyebrow}</Eyebrow>
         <h2 className="text-2xl font-semibold tracking-[-0.02em]">{title}</h2>

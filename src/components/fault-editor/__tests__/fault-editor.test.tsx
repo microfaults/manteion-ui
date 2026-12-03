@@ -149,3 +149,68 @@ describe("FaultEditor fault type", () => {
     expect(screen.queryByRole("textbox", { name: /^delay/ })).toBeNull();
   });
 });
+
+describe("FaultEditor subtitle, loading and switches", () => {
+  const rule = (id: string) => ({
+    id,
+    name: id,
+    service: "productcatalogservice",
+    enabled: true,
+    priority: 50,
+    mode: "inline" as const,
+    action: { type: "fault_spec" as const, fault_spec_id: SPEC.id },
+    match: {},
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(faultsApi.getFaultCatalog).mockResolvedValue([]);
+    vi.mocked(faultsApi.getFaultSpec).mockResolvedValue(SPEC);
+    vi.mocked(rulesApi.listRules).mockResolvedValue([]);
+  });
+
+  it.each([
+    [0, "Inline fault · No rules use this"],
+    [1, "Inline fault · 1 rule uses this"],
+    [3, "Inline fault · 3 rules use this"],
+  ])("says how many rules use it, with the verb agreeing (%i)", async (n, text) => {
+    vi.mocked(rulesApi.listRules).mockResolvedValue(
+      Array.from({ length: n }, (_, i) => rule(`r${i}`)),
+    );
+    renderEditor();
+    expect(await screen.findByText(text)).toBeTruthy();
+  });
+
+  it("shows a Select-shaped skeleton, never Loading…, while the catalog loads", async () => {
+    vi.mocked(faultsApi.getFaultCatalog).mockImplementation(() => new Promise(() => {}));
+    renderEditor();
+    await screen.findByDisplayValue("latency-250ms");
+    expect(screen.getByTestId("fault-type-skeleton").getAttribute("aria-busy")).toBe("true");
+    expect(screen.queryByText(/Loading/)).toBeNull();
+  });
+
+  it("names a boolean parameter's switch after the parameter", async () => {
+    vi.mocked(faultsApi.getFaultSpec).mockResolvedValue({
+      ...SPEC,
+      category: "resource",
+      fault_type: "memory",
+      params: { target_load: 0.5 },
+    });
+    vi.mocked(faultsApi.getFaultCatalog).mockResolvedValue([
+      {
+        category: "resource",
+        fault_type: "memory",
+        description: "Allocate memory to a target load fraction.",
+        network_required: false,
+        params: [
+          { name: "target_load", type: "float", required: true },
+          { name: "thrashing", type: "bool", required: false, default: false },
+        ],
+      },
+    ]);
+    renderEditor();
+    expect(await screen.findByRole("switch", { name: "thrashing" })).toBeTruthy();
+  });
+});

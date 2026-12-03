@@ -19,6 +19,9 @@ export interface RulesSearch {
   service?: string;
 }
 
+/** The order with no sort in the URL. */
+export const DEFAULT_RULE_SORT: DataTableSort = { key: "name", dir: "asc" };
+
 const isSortKey = (v: unknown): v is RuleSortKey =>
   typeof v === "string" && (RULE_SORT_KEYS as readonly string[]).includes(v);
 
@@ -35,7 +38,7 @@ export function validateRulesSearch(search: Record<string, unknown>): RulesSearc
 }
 
 export function useRulesSearch(): {
-  sort: DataTableSort | null;
+  sort: DataTableSort;
   service: string | null;
   setSort: (sort: DataTableSort | null) => void;
   setService: (service: string | null) => void;
@@ -70,7 +73,9 @@ export function useRulesSearch(): {
     [update],
   );
   return {
-    sort: search.sort ? { key: search.sort, dir: search.dir ?? "asc" } : null,
+    // With no sort in the URL the list reads name-ascending; clearing the
+    // sort (the header's third state) comes back here.
+    sort: search.sort ? { key: search.sort, dir: search.dir ?? "asc" } : DEFAULT_RULE_SORT,
     service: search.service ?? null,
     setSort,
     setService,

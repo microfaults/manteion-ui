@@ -20,7 +20,7 @@ describe("ErrorPage", () => {
   it("shows the error message in mono and retries through reset", () => {
     const reset = vi.fn();
     render(<ErrorPage error={new Error("fixture exploded")} reset={reset} />);
-    expect(screen.getByText("Something went wrong.")).toBeTruthy();
+    expect(screen.getByText("This page could not be shown.")).toBeTruthy();
     const message = screen.getByText("fixture exploded");
     expect(message.className).toContain("font-mono");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -29,7 +29,7 @@ describe("ErrorPage", () => {
 
   it("shows a neutral line, never a stack, for a non-Error value", () => {
     const { container } = render(<ErrorPage error={{ stack: "at secret.ts:1" }} />);
-    expect(screen.getByText("Something went wrong.")).toBeTruthy();
+    expect(screen.getByText("This page could not be shown.")).toBeTruthy();
     expect(container.textContent).not.toContain("secret.ts");
   });
 
@@ -39,5 +39,16 @@ describe("ErrorPage", () => {
     const { container } = render(<ErrorPage error={err} />);
     expect(screen.getByText("boom")).toBeTruthy();
     expect(container.textContent).not.toContain("hidden-frame.ts");
+  });
+
+  it("has the page header every page has: crumbs, the only h1 and the document title", async () => {
+    renderWithRouter(<ErrorPage error={new Error("boom")} />, "/rules");
+    const h1 = await screen.findByRole("heading", { level: 1 });
+    expect(h1.textContent).toBe("Something went wrong");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" }).textContent).toContain(
+      "online-boutique",
+    );
+    expect(document.title).toBe("Something went wrong · Manteion");
   });
 });

@@ -85,3 +85,25 @@ describe("Workflow detail delete", () => {
     expect(workflowsApi.deleteWorkflow).not.toHaveBeenCalled();
   });
 });
+
+describe("Workflow detail inspector", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows the wait policy read-only", async () => {
+    const withParallel = mockWorkflows.find((w) => JSON.stringify(w.root).includes('"parallel"'));
+    if (!withParallel) throw new Error("fixture has no parallel node");
+    vi.mocked(workflowsApi.getWorkflow).mockResolvedValue(withParallel);
+    vi.spyOn(Route, "useParams").mockReturnValue({ workflowId: withParallel.id } as never);
+    const Page = Route.options.component as React.ComponentType;
+    const user = userEvent.setup();
+    renderWithRouter(<Page />);
+    const node = (await screen.findAllByRole("button")).find((b) =>
+      /parallel/i.test(b.textContent ?? ""),
+    );
+    if (!node) throw new Error("no parallel node in the tree");
+    await user.click(node);
+    const label = await screen.findByText("Wait policy");
+    expect(screen.queryByRole("combobox", { name: "Wait policy" })).toBeNull();
+    expect(label.parentElement?.textContent).toContain("all");
+  });
+});

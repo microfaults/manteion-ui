@@ -50,6 +50,7 @@ is baked into the client bundle.
 | `VITE_MANTEION_URL` | yes | `http://localhost:5173` | Base URL the client sends API calls to. The default routes through the Vite dev proxy (`/api/*` → `http://localhost:9090`), where the manteion port-forward listens. Override only if you're hitting manteion directly (e.g. a deployed environment). |
 | `VITE_DEFAULT_ENV` | no | `online-boutique` | Active kustomize overlay / environment name. Sent as the `X-Faults-Lab-Environment` header on every request and shown in the sidebar. Change this when targeting a different demo app deployment. |
 | `VITE_GRAFANA_URL` | no | — | Base URL of Grafana (no trailing slash). Dashboard cards link to `/d/atropos-overview?...`. For an in-cluster Grafana, run `kubectl port-forward svc/grafana 3001:3000`, then set `VITE_GRAFANA_URL=http://localhost:3001`. Leave unset to hide the Grafana links. |
+| `VITE_SITE_URL` | no | — | Absolute URL of the public demo (set in `.env.demo`). With `VITE_USE_MOCK=true` it adds Open Graph and Twitter tags that point at `public/og-image.png`; operator builds ignore it. |
 | `VITE_PROMETHEUS_URL` | no | `http://localhost:5173/prometheus` | Prometheus HTTP API base URL. Dashboard observability cards query this for live RPS, p99, error rate, and cache-hit metrics. The default routes through the Vite proxy at `/prometheus/api/v1/*` → `127.0.0.1:9091` (avoids CORS). Run `kubectl port-forward svc/prometheus 9091:9090` alongside the manteion port-forward. |
 
 ### Per-environment overrides

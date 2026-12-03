@@ -48,7 +48,7 @@ export function SparklineTile({
 }: SparklineTileProps) {
   return (
     <Card
-      className={cn("grid min-w-0 gap-2 px-5 pb-3 pt-4", className)}
+      className={cn("grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 px-5 pb-3 pt-4", className)}
       style={style}
       aria-busy={loading || undefined}
     >
@@ -71,10 +71,27 @@ export function SparklineTile({
       ) : (
         <Sparkline data={data} series={series} />
       )}
-      <div className="flex min-h-4 flex-wrap items-center gap-x-2 gap-y-1 text-small text-muted-foreground">
-        {!loading && !empty && delta ? <StatDelta delta={delta} fallbackTone="neutral" /> : null}
-        {!loading && empty ? <span>No data for this range</span> : null}
-        {!loading && footer ? <span>{footer}</span> : null}
+      <div
+        data-part="footer-row"
+        className="flex min-h-4 min-w-0 flex-nowrap items-center gap-x-2 text-small text-muted-foreground"
+      >
+        {!loading && !empty && delta ? (
+          <span className="shrink-0">
+            <StatDelta delta={delta} fallbackTone="neutral" />
+          </span>
+        ) : null}
+        {!loading && empty ? (
+          <span className="min-w-0 truncate">No data for this range</span>
+        ) : null}
+        {!loading && footer ? (
+          <span
+            data-part="footer"
+            className="min-w-0 truncate"
+            title={typeof footer === "string" ? footer : undefined}
+          >
+            {footer}
+          </span>
+        ) : null}
       </div>
     </Card>
   );

@@ -235,3 +235,83 @@ describe("FilterChip", () => {
     expect(chip.className).toContain("bg-primary-muted");
   });
 });
+
+describe("FilterChip edges", () => {
+  it("gives an unpressed chip the input edge, never border-strong", () => {
+    render(<FilterChip>network</FilterChip>);
+    const chip = screen.getByRole("button", { name: "network" });
+    expect(chip.className.split(" ")).toContain("border-input");
+    expect(chip.className).not.toContain("border-border-strong");
+  });
+
+  it("gives a pressed chip the primary edge", () => {
+    render(<FilterChip pressed>network</FilterChip>);
+    const chip = screen.getByRole("button", { name: "network" });
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+    expect(chip.className.split(" ")).toContain("border-primary");
+    expect(chip.className).not.toContain("border-border-strong");
+  });
+});
+
+describe("DataTable narrow columns and order", () => {
+  it("hides a hideBelow column's header, cells and skeleton cells below 900px", () => {
+    const columns: DataTableColumn<Item>[] = [
+      { key: "name", header: "Name" },
+      { key: "count", header: "Count", numeric: true, hideBelow: "nav" },
+    ];
+    const { rerender } = render(<DataTable columns={columns} rows={ROWS} />);
+    expect(screen.getByRole("columnheader", { name: "Count" }).className).toContain(
+      "max-nav:hidden",
+    );
+    expect(screen.getByRole("columnheader", { name: "Name" }).className).not.toContain(
+      "max-nav:hidden",
+    );
+    const cell = screen.getByText("10").closest("td") as HTMLElement;
+    expect(cell.className).toContain("max-nav:hidden");
+    expect((screen.getByText("alpha").closest("td") as HTMLElement).className).not.toContain(
+      "max-nav:hidden",
+    );
+    rerender(<DataTable columns={columns} rows={[]} loading />);
+    const firstRow = document.querySelector("tbody tr") as HTMLElement;
+    const tds = firstRow.querySelectorAll("td");
+    expect(tds[0]?.className).not.toContain("max-nav:hidden");
+    expect(tds[1]?.className).toContain("max-nav:hidden");
+  });
+
+  it("hides a hideBelow split column below 1200px", () => {
+    const columns: DataTableColumn<Item>[] = [
+      { key: "name", header: "Name" },
+      { key: "count", header: "Count", numeric: true, hideBelow: "split" },
+    ];
+    render(<DataTable columns={columns} rows={ROWS} />);
+    expect(screen.getByRole("columnheader", { name: "Count" }).className).toContain(
+      "max-split:hidden",
+    );
+    expect((screen.getByText("10").closest("td") as HTMLElement).className).toContain(
+      "max-split:hidden",
+    );
+  });
+
+  it("sorts strings with numeric collation: 50ms before 100ms", () => {
+    const rows = [
+      { id: "x", name: "latency 100ms", count: 1 },
+      { id: "y", name: "Latency 50ms", count: 2 },
+      { id: "z", name: "latency 9ms", count: 3 },
+    ];
+    render(<DataTable columns={COLUMNS} rows={rows} defaultSort={{ key: "name", dir: "asc" }} />);
+    const names = Array.from(document.querySelectorAll("tbody tr[data-row-id]")).map((r) =>
+      r.getAttribute("data-row-id"),
+    );
+    expect(names).toEqual(["z", "y", "x"]);
+  });
+});
+
+describe("DataTable containment", () => {
+  it("positions its frame, so the visually hidden caption never stretches the page", () => {
+    render(<DataTable caption="Things" columns={[{ key: "name", header: "Name" }]} rows={[]} />);
+    const caption = screen.getByText("Things");
+    expect(caption.className).toContain("sr-only");
+    const frame = caption.closest("table")?.parentElement?.parentElement as HTMLElement;
+    expect(frame.className.split(" ")).toContain("relative");
+  });
+});

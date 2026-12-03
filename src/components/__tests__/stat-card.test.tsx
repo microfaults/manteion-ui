@@ -68,4 +68,27 @@ describe("StatCard", () => {
     const { container } = render(<StatCard label="Requests" value="817" accent="red" />);
     expect(container.innerHTML).not.toMatch(/status-down|bg-primary|h-0\.5/);
   });
+
+  it("keeps a long footer to one truncating line with the full text in its title", () => {
+    const long = "OTel span errors + HTTP 4xx/5xx · platform total · last 30m";
+    render(
+      <StatCard
+        label="Error rate"
+        value="0.31%"
+        delta={{ value: "+0.1%", direction: "up" }}
+        footer={long}
+      />,
+    );
+    const footer = screen.getByText(long);
+    expect(footer.className.split(" ")).toContain("truncate");
+    expect(footer.getAttribute("title")).toBe(long);
+    const row = footer.parentElement as HTMLElement;
+    expect(row.className).toContain("flex-nowrap");
+    expect(row.className).not.toContain("flex-wrap ");
+    // The row and the card's one column are width-constrained, so the footer
+    // truncates inside the card instead of running past its edge on a phone.
+    expect(row.className.split(" ")).toContain("min-w-0");
+    const card = row.parentElement as HTMLElement;
+    expect(card.className).toContain("grid-cols-[minmax(0,1fr)]");
+  });
 });

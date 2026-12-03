@@ -21,6 +21,10 @@ import { COLUMN, ExternalLink, Eyebrow, LandingSection, Lead } from "./section";
 
 const GITHUB = "https://github.com/microfaults";
 
+/** The id of the section with the recorded figures; the sample run's summary
+ *  links back to it as `/#measured`. */
+export const MEASURED_ANCHOR = "measured";
+
 export function LandingPage() {
   useEffect(() => {
     document.title = BRAND;
@@ -212,6 +216,7 @@ function ResultCard({ setting, p95, caption, faulted }: Result) {
 function Measured() {
   return (
     <LandingSection
+      id={MEASURED_ANCHOR}
       eyebrow="What that run measured"
       title="50 ms added at one service, 354 ms added at the edge"
     >
@@ -292,6 +297,10 @@ function Footer() {
           "flex flex-wrap justify-between gap-x-6 gap-y-3 pb-10 pt-7 text-[13px] leading-5 text-muted-foreground",
         )}
       >
+        <p className="w-full max-w-[760px]">
+          Manteion is the operator console of faults-lab, a fault-injection testbed for
+          microservices. Its five repositories are on GitHub under microfaults.
+        </p>
         <span>
           Manteion · faults-lab · {DEMO_COPY[DEMO_MODE].label} ·{" "}
           <TextRouterLink to="/" hash={ABOUT_ANCHOR} variant="muted">

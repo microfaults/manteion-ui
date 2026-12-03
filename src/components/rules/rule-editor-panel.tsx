@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { faultsApi, rulesApi, servicesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
@@ -122,7 +123,7 @@ export function RuleEditorPanel({
   if (!isNew && isLoading) {
     return (
       <DetailPanel title={ruleId} back="Rules" onClose={onClose}>
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <RuleFormSkeleton />
       </DetailPanel>
     );
   }
@@ -490,5 +491,20 @@ function RuleEditorForm({
         </details>
       </div>
     </DetailPanel>
+  );
+}
+
+/** The rule form's shape while the rule loads: a label and a control per
+ *  field, so the panel does not jump when the form arrives. */
+function RuleFormSkeleton() {
+  return (
+    <div data-testid="rule-form-skeleton" aria-busy="true" className="grid gap-5">
+      {["name", "service", "priority", "action", "match"].map((k) => (
+        <div key={k} className="grid gap-2">
+          <Skeleton width={72} height={10} />
+          <Skeleton height={k === "match" ? 96 : 32} />
+        </div>
+      ))}
+    </div>
   );
 }

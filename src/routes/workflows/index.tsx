@@ -157,9 +157,7 @@ function WorkflowCard({ workflow }: { workflow: WorkflowSummary }) {
 
           <div className="mt-auto flex items-end justify-between text-xs">
             <div>
-              <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                est. RPS/VU
-              </div>
+              <div className="text-[10px] text-muted-foreground">est. req/s per VU</div>
               <div className="font-mono text-base font-semibold tabular-nums">
                 {workflow.estRpsPerVu.toFixed(1)}
               </div>
@@ -448,7 +446,7 @@ function NewWorkflowDialog({
                               </span>
                               {depRows.length > 0 ? (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
-                                  <span className="opacity-70">requires</span>
+                                  <span>requires</span>
                                   {depRows.map((d) => (
                                     <span
                                       key={d.id}

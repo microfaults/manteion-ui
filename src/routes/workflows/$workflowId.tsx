@@ -3,14 +3,13 @@ import { type Crumb, PageHeader } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkflowTree } from "@/components/workflow-tree";
 import { workflowsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
-import type { WaitPolicy, Workflow, WorkflowNode } from "@/lib/workflow-types";
+import type { Workflow, WorkflowNode } from "@/lib/workflow-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
@@ -269,16 +268,7 @@ function renderTypeSpecificFields(node: WorkflowNode) {
     case "parallel":
       return (
         <>
-          <FieldRaw label="Wait policy">
-            <Select
-              aria-label="Wait policy"
-              size="sm"
-              mono
-              value={node.waitPolicy}
-              onValueChange={() => {}}
-              options={[...WAIT_POLICIES]}
-            />
-          </FieldRaw>
+          <Field label="Wait policy" value={node.waitPolicy} mono />
           {node.waitPolicy === "n_of_m" && node.n != null ? (
             <Field label="n" value={String(node.n)} mono />
           ) : null}
@@ -309,8 +299,6 @@ function renderTypeSpecificFields(node: WorkflowNode) {
       );
   }
 }
-
-const WAIT_POLICIES: WaitPolicy[] = ["all", "any", "n_of_m"];
 
 function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (

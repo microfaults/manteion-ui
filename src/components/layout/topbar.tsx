@@ -3,6 +3,12 @@
  * the page title as its only h1, which also names the document. Below the
  * nav breakpoint a back link to the nearest linked ancestor replaces the
  * crumbs. An optional tab band sits under it.
+ *
+ * From the nav breakpoint up the header is one 56px row and the title
+ * truncates before the meta or the actions do. Below it the header wraps and
+ * the title is never cut: the title group takes the title's whole width, so
+ * the meta and the actions move to a second row whenever they do not fit
+ * beside it, and a title longer than the row itself wraps onto more lines.
  */
 import { Button } from "@/components/ui/button";
 import { ENV_NAME } from "@/lib/environment";
@@ -48,14 +54,18 @@ export function PageHeader({
     <>
       <header
         className={cn(
-          "sticky top-0 z-header flex h-topbar shrink-0 items-center gap-4 border-b border-border bg-background px-6 max-nav:gap-2 max-nav:pr-2",
+          "sticky top-0 z-header flex h-topbar shrink-0 items-center gap-4 border-b border-border bg-background px-6",
+          "max-nav:h-auto max-nav:min-h-topbar max-nav:flex-wrap max-nav:gap-x-2 max-nav:gap-y-1 max-nav:py-2 max-nav:pr-2",
           // Narrow, the back button fills the left edge; without one the
           // title keeps the list's inset.
           back ? "max-nav:pl-1" : "max-nav:pl-4",
           className,
         )}
       >
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+        <div
+          data-part="title-group"
+          className="flex min-w-0 flex-[0_1_auto] items-center gap-2 max-nav:flex-[1_1_auto]"
+        >
           {back ? (
             <Button
               asChild
@@ -89,15 +99,23 @@ export function PageHeader({
           </nav>
           <h1
             className={cn(
-              "truncate text-title text-foreground max-nav:text-heading",
+              "truncate text-title text-foreground max-nav:text-heading max-nav:whitespace-normal max-nav:[overflow-wrap:anywhere]",
               mono && "font-mono text-[1.125rem] font-semibold leading-7 tracking-normal",
             )}
           >
             {title}
           </h1>
-          {meta ? <div className="flex shrink-0 items-center gap-2">{meta}</div> : null}
         </div>
-        {actions ? <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div> : null}
+        {meta ? (
+          <div data-part="meta" className="flex shrink-0 items-center gap-2">
+            {meta}
+          </div>
+        ) : null}
+        {actions ? (
+          <div data-part="actions" className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
+            {actions}
+          </div>
+        ) : null}
       </header>
       {tabs ? (
         <div className="shrink-0 border-b border-border bg-background px-6">{tabs}</div>

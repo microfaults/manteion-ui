@@ -113,22 +113,76 @@ describe("LandingPage", () => {
 
   it("draws the Online Boutique diagram with only the services in the example", async () => {
     renderLanding();
-    const diagram = await screen.findByRole("img", { name: /Online Boutique/ });
-    for (const s of [
-      "zeus",
-      "frontend",
-      "atropos SDK",
-      "productcatalogservice",
-      "manteion",
-      "recommendationservice",
-    ])
-      expect(within(diagram).getByText(s)).toBeTruthy();
-    for (const s of ["cartservice", "currencyservice", "checkoutservice"])
-      expect(within(diagram).queryByText(s)).toBeNull();
-    // The SDK is compiled into the service, not a sidecar in a shared pod.
-    expect(within(diagram).getByText("One process")).toBeTruthy();
-    expect(within(diagram).queryByText("Target pod")).toBeNull();
-    expect(diagram.parentElement?.classList.contains("overflow-x-auto")).toBe(true);
+    // Two layouts of one diagram: wide from 900px up, vertical below.
+    const diagrams = await screen.findAllByRole("img", { name: /Online Boutique/ });
+    expect(diagrams).toHaveLength(2);
+    for (const diagram of diagrams) {
+      for (const s of [
+        "zeus",
+        "frontend",
+        "atropos SDK",
+        "productcatalogservice",
+        "manteion",
+        "recommendationservice",
+      ])
+        expect(within(diagram).getByText(s)).toBeTruthy();
+      for (const s of ["cartservice", "currencyservice", "checkoutservice"])
+        expect(within(diagram).queryByText(s)).toBeNull();
+      // The SDK is compiled into the service, not a sidecar in a shared pod.
+      expect(within(diagram).getByText("One process")).toBeTruthy();
+      expect(within(diagram).queryByText("Target pod")).toBeNull();
+      // Neither scrolls sideways inside its card.
+      expect(diagram.closest(".overflow-x-auto")).toBeNull();
+      expect(diagram.getAttribute("width")).toBe("100%");
+    }
+    const [wide, tall] = diagrams as [HTMLElement, HTMLElement];
+    expect(wide.getAttribute("class")).toContain("max-nav:hidden");
+    expect(tall.getAttribute("class")).toContain("nav:hidden");
+    expect(tall.getAttribute("class")).not.toContain("max-nav:hidden");
+    expect(tall.getAttribute("viewBox")?.split(" ")[2]).toBe("320");
+    // Both carry the same captions.
+    for (const diagram of diagrams)
+      for (const t of [/open-loop load/, /direct call/, /measured here/, /long-polled/])
+        expect(within(diagram).getAllByText(t).length).toBeGreaterThan(0);
+  });
+
+  it("links back to the measured figures from an anchor", async () => {
+    renderLanding();
+    const heading = await screen.findByRole("heading", {
+      name: "50 ms added at one service, 354 ms added at the edge",
+    });
+    expect(heading.closest("section")?.id).toBe("measured");
+  });
+
+  it("says what the project is in the footer, from the repository's own words", async () => {
+    renderLanding();
+    const footer = await screen.findByRole("contentinfo");
+    expect(footer.textContent).toContain("faults-lab");
+    expect(footer.textContent).toContain("fault-injection testbed");
+    expect(
+      within(footer)
+        .getByRole("link", { name: /github\.com\/microfaults/ })
+        .getAttribute("href"),
+    ).toBe("https://github.com/microfaults");
+  });
+
+  it("keyboard order follows the page", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    await screen.findByRole("heading", { level: 1 });
+    const order = [
+      screen.getByRole("link", { name: /^GitHub/ }),
+      screen.getByRole("link", { name: "Open the console" }),
+      screen.getByRole("button", { name: "Run the sample experiment" }),
+      screen.getByRole("link", { name: "Browse the console" }),
+    ];
+    const reached: Element[] = [];
+    for (let i = 0; i < 12 && reached.length < order.length; i++) {
+      await user.tab();
+      const el = document.activeElement;
+      if (el && order.includes(el as HTMLElement) && !reached.includes(el)) reached.push(el);
+    }
+    expect(reached).toEqual(order);
   });
 
   it("lists what was held constant between phases", async () => {

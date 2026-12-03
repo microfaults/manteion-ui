@@ -265,10 +265,17 @@ describe("RuleEditorPanel — existing rule", () => {
     vi.mocked(rulesApi.getRule).mockResolvedValue(EXISTING_RULE);
   });
 
-  it("shows loading while fetching", () => {
+  it("shows the form's skeleton, never a bare Loading…, while fetching", () => {
     vi.mocked(rulesApi.getRule).mockImplementation(() => new Promise(() => {}));
     renderPanel({ isNew: false, ruleId: "rule-001" });
-    expect(screen.getByText("Loading…")).toBeTruthy();
+    expect(screen.getByTestId("rule-form-skeleton").getAttribute("aria-busy")).toBe("true");
+    expect(screen.queryByText(/Loading/)).toBeNull();
+  });
+
+  it("names the enabled switch", async () => {
+    renderPanel({ isNew: false, ruleId: "rule-001" });
+    const toggle = await screen.findByRole("switch", { name: "Enabled" });
+    expect(toggle).toBeTruthy();
   });
 
   it("closes from the panel's close button", async () => {

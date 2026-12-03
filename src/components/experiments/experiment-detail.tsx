@@ -1,22 +1,39 @@
 /**
- * Experiment detail (artboard `Main`): header + lifecycle actions, stat
- * cards from the results rollup, and Overview / Phases / Observability tabs.
- * Polls every 5 s while running — the cadence expctl uses in production.
+ * Experiment detail (artboard `Main`): the page header with the lifecycle
+ * actions and the Overview / Phases / Observability tabs in its tab band,
+ * then the selected view. Overview leads with where a running experiment is
+ * (RunProgress) and, for the demo's sample, the recorded comparison; then the
+ * summary, the stat tiles and the Plan and Results cards. Polls every 5 s
+ * while running — the cadence expctl uses in production — and every second in
+ * the mock build, whose phases last 8 s.
  */
 
 import { ExperimentActions } from "@/components/experiments/experiment-actions";
 import { ExperimentObservability } from "@/components/experiments/experiment-observability";
-import { latencyDecimals, phasesProvenance } from "@/components/experiments/phase-row-results";
+import { phasesProvenance } from "@/components/experiments/phase-row-results";
 import { type PhaseAction, PhaseTimeline } from "@/components/experiments/phase-timeline";
+import { RunProgress } from "@/components/experiments/run-progress";
+import { SampleRunPanel } from "@/components/experiments/sample-run-panel";
+import { PageHeader } from "@/components/layout/topbar";
 import { StatCard } from "@/components/stat-card";
 import { StatusPill } from "@/components/status-pill";
-import { Tabs } from "@/components/ui/tabs";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TabsContent, TabsRoot, TabsUnderlineList } from "@/components/ui/tabs";
 import { experimentsApi, phasesApi, rulesApi, workflowsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
+import { SAMPLE_EXPERIMENT_ID } from "@/lib/api/mock-fixtures";
 import { IS_MOCK } from "@/lib/env";
 import type { RuleRef } from "@/lib/experiment-draft";
-import { experimentStatusPill } from "@/lib/status-kinds";
-import { formatCount, formatDurationMs, formatLatencyUs, formatRelative } from "@/lib/utils";
+import { experimentStatusPill, phaseStatusPill } from "@/lib/status-kinds";
+import {
+  formatDurationMs,
+  formatInteger,
+  formatLatencyMs,
+  formatLatencyUs,
+  formatPercent,
+  formatRelative,
+} from "@/lib/utils";
 import {
   ACTIVE_PHASE_STATUSES,
   type Experiment,
@@ -24,7 +41,9 @@ import {
   TERMINAL_PHASE_STATUSES,
 } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
+
+const runningPollMs = () => (IS_MOCK ? 1_000 : 5_000);
 
 const TABS = [
   { value: "overview", label: "Overview" },
@@ -42,12 +61,20 @@ interface ExperimentDetailProps {
 export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDetailProps) {
   const queryClient = useQueryClient();
   const [tab, setTab] = useState("overview");
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // Each view opens at its top, not at the scroll position of the last one.
+  const selectTab = (next: string) => {
+    setTab(next);
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  };
   const [actionError, setActionError] = useState<string | null>(null);
 
   const experiment = useQuery({
     queryKey: ["experiment", experimentId],
     queryFn: () => experimentsApi.getExperiment(experimentId),
-    refetchInterval: (q) => (q.state.data?.status === "running" ? 5_000 : false),
+    // The mock engine moves a phase on every 8 s, so a demo run polls each
+    // second to show the next phase on time; a real run keeps 5 s.
+    refetchInterval: (q) => (q.state.data?.status === "running" ? runningPollMs() : false),
     retry: false,
   });
   const exp = experiment.data;
@@ -63,7 +90,7 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
     queryKey: ["experiment-results", experimentId, terminalCount],
     queryFn: () => experimentsApi.getExperimentResults(experimentId),
     enabled: measured,
-    refetchInterval: running ? 5_000 : false,
+    refetchInterval: running ? runningPollMs() : false,
     placeholderData: (prev, prevQuery) =>
       prevQuery?.queryKey[1] === experimentId ? prev : undefined,
     retry: false,
@@ -80,6 +107,7 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
     staleTime: 30_000,
     retry: false,
   });
+  const ruleList = rulesQuery.data ?? [];
   const rules: RuleRef[] = useMemo(
     () =>
       (rulesQuery.data ?? []).map((r) => ({
@@ -110,10 +138,47 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
     onError: (e: unknown) => setActionError(describeApiError(e)),
   });
 
-  if (experiment.isLoading)
-    return <p className="text-sm text-muted-foreground">Loading experiment…</p>;
-  if (experiment.isError || !exp) {
-    return <p className="text-sm text-status-down">{describeApiError(experiment.error)}</p>;
+  const header = (meta?: ReactNode, actions?: ReactNode) => (
+    <PageHeader
+      title={experimentId}
+      mono
+      crumbs={[{ label: "Experiments", to: "/experiments" }]}
+      meta={meta}
+      actions={actions}
+      tabs={<TabsUnderlineList label="Experiment views" tabs={TABS} />}
+    />
+  );
+
+  if (experiment.isLoading || experiment.isError || !exp) {
+    return (
+      <TabsRoot value={tab} onValueChange={selectTab} className="flex min-h-0 flex-1 flex-col">
+        {header()}
+        <div ref={bodyRef} className="flex-1 overflow-y-auto px-6 py-6 max-nav:px-4">
+          {experiment.isLoading ? (
+            <div aria-busy="true" aria-label="Loading experiment" className="grid gap-5">
+              <div className="grid gap-2">
+                <Skeleton width={240} height={20} />
+                <Skeleton width={360} height={12} />
+              </div>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+                {["phases", "requests", "errors", "p99"].map((k) => (
+                  <div key={k} className="grid gap-2 rounded-lg border border-border bg-card p-4">
+                    <Skeleton width={72} height={10} />
+                    <Skeleton width={96} height={24} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              kind="error"
+              title="Couldn't load this experiment"
+              description={describeApiError(experiment.error)}
+            />
+          )}
+        </div>
+      </TabsRoot>
+    );
   }
 
   const done = exp.phases.filter((p) => TERMINAL_PHASE_STATUSES.has(p.status)).length;
@@ -125,160 +190,164 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
     ? phasesProvenance(exp.phases.filter((p) => p.status === "completed").map((p) => p.id))
     : "harvested";
   const services = exp.targeted_services.length ? exp.targeted_services : footprint(exp, rules);
+  const isSample = IS_MOCK && exp.id === SAMPLE_EXPERIMENT_ID;
+  const worst = rollup?.worst_p99_us != null ? formatLatencyMs(rollup.worst_p99_us / 1000) : null;
 
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold">{exp.name}</h2>
-            <StatusPill {...experimentStatusPill(exp.status)} />
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {exp.description ? `${exp.description} · ` : ""}
-            {exp.created_by ? `created by ${exp.created_by} · ` : ""}
-            {exp.started_at ? "started " : "created "}
-            <span className="tabular-nums">{formatRelative(exp.started_at || exp.created_at)}</span>
-          </p>
-          {exp.hypothesis ? (
-            <p className="mt-1 text-sm">
-              <span className="text-muted-foreground">Hypothesis — </span>
-              {exp.hypothesis}
-            </p>
-          ) : null}
-          {exp.failure_reason ? (
-            <p className="mt-1 text-sm text-status-down">{exp.failure_reason}</p>
-          ) : null}
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {services.map((s) => (
-              <span
-                key={s}
-                className="rounded-md border border-border px-1.5 py-0.5 font-mono text-xs"
-              >
-                {s}
-              </span>
-            ))}
-          </div>
-        </div>
-        <ExperimentActions experiment={exp} rules={rules} onDeleted={onDeleted} />
-      </header>
+    <TabsRoot value={tab} onValueChange={selectTab} className="flex min-h-0 flex-1 flex-col">
+      {header(
+        <StatusPill {...experimentStatusPill(exp.status)} />,
+        <ExperimentActions experiment={exp} rules={rules} onDeleted={onDeleted} />,
+      )}
+      <div ref={bodyRef} className="flex-1 overflow-y-auto px-6 py-6 max-nav:px-4">
+        {actionError ? <p className="mb-3 text-xs text-status-down">{actionError}</p> : null}
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <StatCard
-          label="Phases"
-          value={
-            <span className="font-mono">
-              {done}
-              <span className="text-muted-foreground">/{exp.phases.length}</span>
-            </span>
-          }
-          footer={
-            current
-              ? `${current.name} · ${current.status}`
-              : done === exp.phases.length
-                ? "all done"
-                : "waiting"
-          }
-        />
-        <StatCard
-          label="Requests"
-          value={<span className="font-mono">{formatCount(rollup?.total_request_count)}</span>}
-          footer={rollup ? `${rollupSource} so far` : "no results yet"}
-        />
-        <StatCard
-          label="Error rate"
-          value={
-            <span className="font-mono">
-              {rollup?.overall_error_rate != null
-                ? `${(rollup.overall_error_rate * 100).toFixed(2)}%`
-                : "—"}
-            </span>
-          }
-          footer="overall"
-        />
-        <StatCard
-          label="Worst p99"
-          value={
-            <span className="font-mono">
-              {formatLatencyUs(rollup?.worst_p99_us, latencyDecimals(rollup?.worst_p99_phase_id))}
-            </span>
-          }
-          footer={
-            rollup
-              ? `${worstPhase?.name ?? rollup.worst_p99_phase_id ?? "—"} · ${rollup.completed_phase_count ?? done} phase${
-                  (rollup.completed_phase_count ?? done) === 1 ? "" : "s"
-                } measured`
-              : "—"
-          }
-        />
-      </div>
+        {/* The grid lives on an inner div: a display utility on the panel itself
+            would override the `hidden` Radix sets on an inactive panel, leaving
+            an empty, focusable tabpanel in the tab order. */}
+        <TabsContent value="overview" className="mt-0">
+          <div className="grid gap-5">
+            {running ? <RunProgress experiment={exp} now={now} /> : null}
+            {isSample ? (
+              <SampleRunPanel
+                experiment={exp}
+                rules={ruleList}
+                totalRequests={rollup?.total_request_count}
+              />
+            ) : null}
 
-      <Tabs tabs={TABS} value={tab} onValueChange={setTab} />
-
-      {actionError ? <p className="text-xs text-status-down">{actionError}</p> : null}
-
-      {tab === "overview" ? (
-        <section aria-label="Overview" className="grid gap-4 md:grid-cols-2">
-          <div className="rounded-lg border border-border bg-card p-4 text-sm">
-            <h2 className="text-sm font-semibold">Plan</h2>
-            <dl className="mt-2 grid grid-cols-[8rem_1fr] gap-y-1 text-xs">
-              <dt className="text-muted-foreground">Phases</dt>
-              <dd className="font-mono">{exp.phases.map((p) => p.name).join(" → ") || "—"}</dd>
-              <dt className="text-muted-foreground">Workflows</dt>
-              <dd className="font-mono">
-                {experimentsApi
-                  .workflowIdsForExperiment(exp)
-                  .map((id) => workflowNames[id] ?? id)
-                  .join(", ") || "—"}
-              </dd>
-              <dt className="text-muted-foreground">Duration</dt>
-              <dd className="font-mono">
-                {exp.started_at && exp.completed_at
-                  ? formatDurationMs(Date.parse(exp.completed_at) - Date.parse(exp.started_at))
-                  : exp.started_at
-                    ? `${formatDurationMs((now ?? Date.now()) - Date.parse(exp.started_at))} so far`
-                    : "—"}
-              </dd>
-              <dt className="text-muted-foreground">Created</dt>
-              <dd className="tabular-nums">{formatRelative(exp.created_at)}</dd>
-            </dl>
-          </div>
-          <div className="rounded-lg border border-border bg-card p-4 text-sm">
-            <h2 className="text-sm font-semibold">Results</h2>
-            {rollup ? (
-              <dl className="mt-2 grid grid-cols-[8rem_1fr] gap-y-1 text-xs">
-                <dt className="text-muted-foreground">Best p99</dt>
-                <dd className="font-mono">
-                  {formatLatencyUs(rollup.best_p99_us, latencyDecimals(rollup.best_p99_phase_id))} ·{" "}
-                  {exp.phases.find((p) => p.id === rollup.best_p99_phase_id)?.name ??
-                    rollup.best_p99_phase_id}
-                </dd>
-                <dt className="text-muted-foreground">Worst p99</dt>
-                <dd className="font-mono">
-                  {formatLatencyUs(rollup.worst_p99_us, latencyDecimals(rollup.worst_p99_phase_id))}{" "}
-                  · {worstPhase?.name ?? rollup.worst_p99_phase_id}
-                </dd>
-                <dt className="text-muted-foreground">Errors</dt>
-                <dd className="font-mono">
-                  {formatCount(rollup.total_error_count)} /{" "}
-                  {formatCount(rollup.total_request_count)}
-                </dd>
-                <dt className="text-muted-foreground">Computed</dt>
-                <dd className="tabular-nums">{formatRelative(rollup.computed_at)}</dd>
-              </dl>
-            ) : (
-              <p className="mt-2 text-xs text-muted-foreground">
-                {results.isError
-                  ? describeApiError(results.error)
-                  : "No phase has completed yet — results are harvested at phase end."}
+            <div>
+              <h2 className="text-heading">{exp.name}</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {exp.description ? `${exp.description} · ` : ""}
+                {exp.created_by ? `created by ${exp.created_by} · ` : ""}
+                {exp.started_at ? "started " : "created "}
+                <span className="tabular-nums">
+                  {formatRelative(exp.started_at || exp.created_at)}
+                </span>
               </p>
-            )}
-          </div>
-        </section>
-      ) : null}
+              {exp.hypothesis ? (
+                <p className="mt-1 text-sm">
+                  <span className="text-muted-foreground">Hypothesis — </span>
+                  {exp.hypothesis}
+                </p>
+              ) : null}
+              {exp.failure_reason ? (
+                <p className="mt-1 text-sm text-status-down">{exp.failure_reason}</p>
+              ) : null}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {services.map((s) => (
+                  <span
+                    key={s}
+                    className="rounded-md border border-border px-1.5 py-0.5 font-mono text-xs"
+                  >
+                    {s}
+                  </span>
+                ))}
+              </div>
+            </div>
 
-      {tab === "phases" ? (
-        <section aria-label="Phases">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+              <StatCard
+                label="Phases"
+                value={`${done}/${exp.phases.length}`}
+                footer={
+                  current
+                    ? `${current.name} · ${phaseStatusPill(current.status).label}`
+                    : done === exp.phases.length
+                      ? "All done"
+                      : "Waiting"
+                }
+              />
+              <StatCard
+                label="Requests"
+                value={formatInteger(rollup?.total_request_count)}
+                footer={
+                  rollup ? (running ? `${rollupSource} so far` : rollupSource) : "No results yet"
+                }
+              />
+              <StatCard
+                label="Error rate"
+                value={
+                  rollup?.overall_error_rate != null
+                    ? formatPercent(rollup.overall_error_rate * 100)
+                    : "—"
+                }
+                footer="Overall"
+              />
+              <StatCard
+                label="Worst p99"
+                value={worst?.value ?? "—"}
+                unit={worst?.unit}
+                footer={rollup ? (worstPhase?.name ?? rollup.worst_p99_phase_id ?? "—") : "—"}
+              />
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="rounded-lg border border-border bg-card p-4 text-sm">
+                <h2 className="text-sm font-semibold">Plan</h2>
+                <dl className="mt-2 grid grid-cols-[8rem_1fr] gap-y-1 text-xs">
+                  <dt className="text-muted-foreground">Phases</dt>
+                  <dd className="font-mono">{exp.phases.map((p) => p.name).join(" → ") || "—"}</dd>
+                  <dt className="text-muted-foreground">Workflows</dt>
+                  <dd className="font-mono">
+                    {experimentsApi
+                      .workflowIdsForExperiment(exp)
+                      .map((id) => workflowNames[id] ?? id)
+                      .join(", ") || "—"}
+                  </dd>
+                  <dt className="text-muted-foreground">Duration</dt>
+                  <dd className="tabular-nums">
+                    {exp.started_at && exp.completed_at
+                      ? formatDurationMs(Date.parse(exp.completed_at) - Date.parse(exp.started_at))
+                      : exp.started_at
+                        ? `${formatDurationMs((now ?? Date.now()) - Date.parse(exp.started_at))} so far`
+                        : "—"}
+                  </dd>
+                  <dt className="text-muted-foreground">Created</dt>
+                  <dd className="tabular-nums">{formatRelative(exp.created_at)}</dd>
+                </dl>
+              </div>
+              <div className="rounded-lg border border-border bg-card p-4 text-sm">
+                <h2 className="text-sm font-semibold">Results</h2>
+                {rollup ? (
+                  <dl className="mt-2 grid grid-cols-[8rem_1fr] gap-y-1 text-xs">
+                    <dt className="text-muted-foreground">Best p99</dt>
+                    <dd>
+                      <span className="font-mono">{formatLatencyUs(rollup.best_p99_us)}</span> ·{" "}
+                      <span className="font-mono">
+                        {exp.phases.find((p) => p.id === rollup.best_p99_phase_id)?.name ??
+                          rollup.best_p99_phase_id}
+                      </span>
+                    </dd>
+                    <dt className="text-muted-foreground">Worst p99</dt>
+                    <dd>
+                      <span className="font-mono">{formatLatencyUs(rollup.worst_p99_us)}</span> ·{" "}
+                      <span className="font-mono">
+                        {worstPhase?.name ?? rollup.worst_p99_phase_id}
+                      </span>
+                    </dd>
+                    <dt className="text-muted-foreground">Errors</dt>
+                    <dd className="tabular-nums">
+                      {formatInteger(rollup.total_error_count)} of{" "}
+                      {formatInteger(rollup.total_request_count)}
+                    </dd>
+                    <dt className="text-muted-foreground">Computed</dt>
+                    <dd className="tabular-nums">{formatRelative(rollup.computed_at)}</dd>
+                  </dl>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {results.isError
+                      ? describeApiError(results.error)
+                      : "No phase has completed yet — results are harvested at phase end."}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="phases" className="mt-0">
           <PhaseTimeline
             experiment={exp}
             rules={rules}
@@ -287,11 +356,13 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
             busy={phaseAction.isPending}
             now={now}
           />
-        </section>
-      ) : null}
+        </TabsContent>
 
-      {tab === "observability" ? <ExperimentObservability experiment={exp} /> : null}
-    </div>
+        <TabsContent value="observability" className="mt-0">
+          <ExperimentObservability experiment={exp} />
+        </TabsContent>
+      </div>
+    </TabsRoot>
   );
 }
 

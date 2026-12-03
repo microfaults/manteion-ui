@@ -35,6 +35,11 @@ export interface DataTableColumn<Row> {
   width?: number | string;
   /** Width of this column's loading bar, e.g. "60%". */
   skeleton?: string;
+  /** Hide the column below the nav breakpoint (900px), where a list keeps
+   *  only its identifying column and its status or primary control; the
+   *  hidden values stay one tap away in the row's panel or page. `"split"`
+   *  (1200px) is for secondary columns of a table that shares its row. */
+  hideBelow?: "nav" | "split";
 }
 
 export interface DataTableSort {
@@ -82,7 +87,8 @@ function cellValue<Row>(row: Row, key: string): unknown {
   return (row as Record<string, unknown>)[key];
 }
 
-/** A sorted copy: numbers numerically, everything else by `localeCompare`.
+/** A sorted copy: numbers numerically, everything else by `localeCompare`
+ *  with numeric collation ("latency 50ms" before "latency 100ms").
  *  Stable, so equal rows keep their order. */
 export function sortRows<Row>(
   rows: readonly Row[],
@@ -99,7 +105,10 @@ export function sortRows<Row>(
       const r =
         typeof a.v === "number" && typeof b.v === "number"
           ? a.v - b.v
-          : String(a.v ?? "").localeCompare(String(b.v ?? ""));
+          : String(a.v ?? "").localeCompare(String(b.v ?? ""), undefined, {
+              numeric: true,
+              sensitivity: "base",
+            });
       return r === 0 ? a.i - b.i : sign * r;
     })
     .map((x) => x.row);
@@ -110,6 +119,12 @@ const CONTROLS =
   "a, button, input, select, textarea, label, [role=switch], [role=checkbox], [role=combobox]";
 
 const SKELETON_WIDTHS = [70, 50, 40, 60, 30];
+
+function hideClass<Row>(c: DataTableColumn<Row>): string | undefined {
+  if (c.hideBelow === "nav") return "max-nav:hidden";
+  if (c.hideBelow === "split") return "max-split:hidden";
+  return undefined;
+}
 
 const BODY_CELL =
   "h-[var(--density-row)] whitespace-nowrap border-b border-border px-3 py-0 align-middle";
@@ -151,7 +166,7 @@ export function DataTable<Row>({
       // biome-ignore lint/suspicious/noArrayIndexKey: placeholder rows never reorder
       <tr key={i}>
         {columns.map((c, j) => (
-          <td key={c.key} className={BODY_CELL}>
+          <td key={c.key} className={cn(BODY_CELL, hideClass(c))}>
             <Skeleton
               width={c.skeleton ?? `${SKELETON_WIDTHS[(i + j) % SKELETON_WIDTHS.length]}%`}
             />
@@ -207,7 +222,7 @@ export function DataTable<Row>({
               truncate={c.truncate}
               maxChars={c.maxChars}
               wrap={c.wrap}
-              className={cn(BODY_CELL, c.wrap && "whitespace-normal py-2")}
+              className={cn(BODY_CELL, c.wrap && "whitespace-normal py-2", hideClass(c))}
             >
               {c.render ? c.render(row) : (cellValue(row, c.key) as ReactNode)}
             </TableCell>
@@ -230,7 +245,7 @@ export function DataTable<Row>({
     <div
       data-density={density}
       className={cn(
-        "flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground",
+        "relative flex min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card text-card-foreground",
         className,
       )}
     >
@@ -254,7 +269,7 @@ export function DataTable<Row>({
                   sort={current?.key === c.key ? current.dir : null}
                   onSort={() => toggle(c.key)}
                   style={c.width !== undefined ? { width: c.width } : undefined}
-                  className="h-9 px-3"
+                  className={cn("h-9 px-3", hideClass(c))}
                 >
                   {c.header}
                 </TableHead>
@@ -360,7 +375,8 @@ export interface FilterChipProps {
   className?: string;
 }
 
-/** A toggle filter. Pressed chips gain a check, a tint and a primary edge. */
+/** A toggle filter. Unpressed chips carry the `input` edge every control
+ *  has (3:1); pressed chips gain a check, a tint and a primary edge. */
 export function FilterChip({
   pressed = false,
   onPressedChange,
@@ -374,7 +390,7 @@ export function FilterChip({
       aria-pressed={pressed}
       onClick={() => onPressedChange?.(!pressed)}
       className={cn(
-        "inline-flex h-control-sm items-center gap-1.5 whitespace-nowrap rounded-full border border-border-strong px-3 text-small font-medium text-foreground transition-colors duration-fast ease-standard hover:bg-accent",
+        "inline-flex h-control-sm items-center gap-1.5 whitespace-nowrap rounded-full border border-input px-3 text-small font-medium text-foreground transition-colors duration-fast ease-standard hover:bg-accent",
         pressed && "border-primary bg-primary-muted pl-2",
         className,
       )}

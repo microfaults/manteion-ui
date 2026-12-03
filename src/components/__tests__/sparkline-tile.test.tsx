@@ -76,4 +76,17 @@ describe("ObservabilityCard", () => {
     expect(screen.getByText("platform total · last 30m · stable")).toBeTruthy();
     expect(screen.queryByRole("link")).toBeNull();
   });
+
+  it("keeps a long footer to one truncating line with the full text in its title", () => {
+    const long = "OTel span errors + HTTP 4xx/5xx · platform total · last 30m";
+    render(<SparklineTile label="Error rate" value="0.31" unit="%" footer={long} data={[1, 2]} />);
+    const footer = screen.getByText(long);
+    expect(footer.className.split(" ")).toContain("truncate");
+    expect(footer.getAttribute("title")).toBe(long);
+    const row = footer.parentElement as HTMLElement;
+    expect(row.className).toContain("flex-nowrap");
+    // Width-constrained, so the footer truncates inside the tile.
+    expect(row.className.split(" ")).toContain("min-w-0");
+    expect((row.parentElement as HTMLElement).className).toContain("grid-cols-[minmax(0,1fr)]");
+  });
 });

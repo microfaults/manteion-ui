@@ -24,7 +24,6 @@ vi.mock("@/lib/env", () => ({
 }));
 
 const BAR_TEXT = DEMO_COPY.simulated.detail;
-const NOTICE_TEXT = "Built for desktop widths. Some panels will not fit on this screen.";
 
 let restoreViewport: (() => void) | null = null;
 
@@ -102,32 +101,26 @@ describe("Shell", () => {
     expect(column.scrollLeft).toBe(0);
   });
 
-  it("has no demo notice or desktop notice in operator builds", async () => {
+  it("has no demo notice in operator builds, and no desktop notice in either build", async () => {
     env.isMock = false;
-    renderShell();
+    const { unmount } = renderShell();
     expect(await screen.findByText("page body")).toBeTruthy();
     expect(screen.queryByText("Simulated data")).toBeNull();
     expect(screen.queryByText(BAR_TEXT)).toBeNull();
-    expect(screen.queryByText(NOTICE_TEXT)).toBeNull();
-  });
-
-  it("shows a dismissible desktop notice that stays dismissed for the session", async () => {
-    const { unmount } = renderShell();
-    expect(await screen.findByText(NOTICE_TEXT)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText(NOTICE_TEXT)).toBeNull();
+    expect(screen.queryByText(/Built for desktop widths/)).toBeNull();
     unmount();
 
+    // The 390px layouts work, so the mock build no longer warns phones off.
+    env.isMock = true;
     renderShell();
     expect(await screen.findByText("page body")).toBeTruthy();
-    expect(screen.queryByText(NOTICE_TEXT)).toBeNull();
+    expect(screen.queryByText(/Built for desktop widths/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
   });
 
-  it("sizes the notice for small screens and keeps only the bar's label and link there", async () => {
+  it("keeps only the bar's label and link on a phone", async () => {
     renderShell();
-    const notice = (await screen.findByText(NOTICE_TEXT)).closest("aside");
-    expect(notice?.classList.contains("lg:hidden")).toBe(true);
-    expect(screen.getByRole("button", { name: "Dismiss" }).classList.contains("size-8")).toBe(true);
+    expect(await screen.findByText("page body")).toBeTruthy();
     // A phone leaves the sentence a column one word wide, so below sm the
     // bar keeps its label and the link to the full notice.
     const sentence = screen.getByText(BAR_TEXT);
@@ -144,19 +137,6 @@ describe("Shell", () => {
     expect(within(nav).getByText("Manteion")).toBeTruthy();
     expect(within(nav).queryByText("Faults Lab")).toBeNull();
     expect(nav.querySelector('img[src="/favicon.svg"]')).not.toBeNull();
-  });
-
-  it("still shows and dismisses the notice when sessionStorage is blocked", async () => {
-    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("blocked");
-    });
-    renderShell();
-    expect(await screen.findByText(NOTICE_TEXT)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(screen.queryByText(NOTICE_TEXT)).toBeNull();
   });
 
   it("collapses the sidebar to the rail with the foot button and remembers it", async () => {

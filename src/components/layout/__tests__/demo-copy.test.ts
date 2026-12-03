@@ -1,4 +1,4 @@
-import { DEMO_COPY } from "@/components/layout/demo-copy";
+import { DEMO_COPY, SAMPLE_RUN_COPY } from "@/components/layout/demo-copy";
 import { describe, expect, it } from "vitest";
 
 // The design system's DemoNotice wording, verbatim.
@@ -54,5 +54,57 @@ describe("DEMO_COPY", () => {
         .map(([file]) => file);
       expect(files, phrase).toEqual(["/src/components/layout/demo-copy.ts"]);
     }
+  });
+});
+
+describe("SAMPLE_RUN_COPY", () => {
+  const note = (requests?: string) =>
+    SAMPLE_RUN_COPY.replayNote({
+      recordedOn: "2026-08-25",
+      phases: 3,
+      seconds: 120,
+      rate: "3 journeys/s",
+      stepSeconds: 8,
+      requests,
+    });
+  const parts = SAMPLE_RUN_COPY.summary({
+    plain: "10.5 ms",
+    fault: "364.9 ms",
+    after: "8.4 ms",
+    change: "+354.4 ms",
+    delay: "50 ms",
+    service: "productcatalogservice",
+  });
+  const summary = parts.map((p) => (typeof p === "string" ? p : p.service)).join("");
+
+  it("builds the replay wording from its arguments", () => {
+    expect(SAMPLE_RUN_COPY.replayCaption(3, 120)).toBe("3 × 120 s, replayed fast");
+    expect(note()).toBe(
+      "Replay of a run recorded on 2026-08-25: 3 × 120 s of browse load at 3 journeys/s, played back fast, 8 s per phase here.",
+    );
+    expect(note("2,495")).toContain("2,495 in all");
+    expect(SAMPLE_RUN_COPY.replayCaption(2, 60)).toBe("2 × 60 s, replayed fast");
+  });
+
+  it("never says live, and never repeats the demo disclosure", () => {
+    const words = [note("2,495"), summary, JSON.stringify(SAMPLE_RUN_COPY)].join(" ");
+    expect(words).not.toMatch(/\blive\b/i);
+    expect(words).not.toContain("No cluster is attached");
+  });
+
+  it("speaks of the p95 tail, not every browse request", () => {
+    expect(summary).toContain("make up the p95 tail");
+    expect(summary).toContain("+354.4 ms");
+  });
+
+  it("marks every mention of the service so it can be set in mono", () => {
+    const marked = parts.filter((p) => typeof p !== "string");
+    expect(marked).toEqual([
+      { service: "productcatalogservice" },
+      { service: "productcatalogservice" },
+    ]);
+    expect(parts.filter((p) => typeof p === "string").join("")).not.toContain(
+      "productcatalogservice",
+    );
   });
 });

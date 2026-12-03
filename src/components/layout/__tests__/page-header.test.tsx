@@ -80,4 +80,42 @@ describe("PageHeader", () => {
     expect(screen.getByText("3 enabled")).toBeTruthy();
     expect(screen.getByRole("tablist", { name: "Views" })).toBeTruthy();
   });
+
+  it("never cuts the title below 900px: the meta and actions wrap first", async () => {
+    // The sample run's id: 26 mono characters beside a status pill.
+    renderWithRouter(
+      <PageHeader
+        title="exp-sample-catalog-latency"
+        mono
+        crumbs={[{ label: "Experiments", to: "/experiments" }]}
+        meta={<span>Completed</span>}
+        actions={<button type="button">Delete</button>}
+      />,
+    );
+    const h1 = await screen.findByRole("heading", { level: 1, name: "exp-sample-catalog-latency" });
+    const header = h1.closest("header") as HTMLElement;
+    const group = h1.closest("[data-part=title-group]") as HTMLElement;
+    // Narrow: the header wraps, and the title group's basis is the title's
+    // own width, so the pill and the button drop to a second row rather than
+    // squeezing it.
+    expect(header.className).toContain("max-nav:flex-wrap");
+    expect(header.className).toContain("max-nav:h-auto");
+    expect(group.className).toContain("max-nav:flex-[1_1_auto]");
+    expect(group.className).not.toContain("14rem");
+    // A title longer than the whole row wraps instead of ending in "…".
+    expect(h1.className).toContain("max-nav:whitespace-normal");
+    expect(h1.className).toContain("max-nav:[overflow-wrap:anywhere]");
+    // The meta and the actions are their own flex items, so they can wrap.
+    const actions = screen
+      .getByRole("button", { name: "Delete" })
+      .closest("[data-part=actions]") as HTMLElement;
+    expect(actions.parentElement).toBe(header);
+    expect(group.contains(actions)).toBe(false);
+    const meta = screen.getByText("Completed").closest("[data-part=meta]") as HTMLElement;
+    expect(meta.parentElement).toBe(header);
+    expect(group.contains(meta)).toBe(false);
+    // Wide: one 56px row, the title truncating first, unchanged.
+    expect(header.className).toContain("h-topbar");
+    expect(h1.className).toContain("truncate");
+  });
 });
