@@ -186,6 +186,20 @@ describe("ExperimentDetail", () => {
     expect(screen.queryByText(/\b0s ago/)).toBeNull();
   });
 
+  it("dates a run that has not started from its creation, label and time alike", async () => {
+    const created = new Date().toISOString();
+    vi.mocked(experimentsApi.getExperiment).mockResolvedValue({
+      ...EXPERIMENT,
+      status: "planned",
+      created_at: created,
+      started_at: "",
+    });
+    render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));
+    expect(await screen.findByText(byTextContent(/created just now/))).toBeTruthy();
+    expect(screen.queryByText(byTextContent(/started /))).toBeNull();
+    expect(screen.queryByText(byTextContent(/created —/))).toBeNull();
+  });
+
   describe("the Requests card's source", () => {
     const renderDetail = async () => {
       render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));

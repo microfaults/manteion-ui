@@ -1,6 +1,15 @@
 import { Shell } from "@/components/layout/shell";
 import { renderWithRouter } from "@/test-utils/render-with-router";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  Outlet,
+  RouterProvider,
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from "@tanstack/react-router";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ isMock: true }));
@@ -44,6 +53,43 @@ describe("Shell", () => {
     expect(column.className).toContain("max-nav:overflow-x-auto");
     expect(column.className).toContain("min-w-0");
     expect(within(column).getByText("Simulated data")).toBeTruthy();
+  });
+
+  it("resets the content column's sideways scroll when the route changes", async () => {
+    const qc = new QueryClient();
+    const rootRoute = createRootRoute({
+      component: () => (
+        <QueryClientProvider client={qc}>
+          <Shell>
+            <Outlet />
+          </Shell>
+        </QueryClientProvider>
+      ),
+    });
+    const routes = ["/workflows", "/experiments"].map((path) =>
+      createRoute({ getParentRoute: () => rootRoute, path, component: () => <p>{path}</p> }),
+    );
+    const router = createRouter({
+      routeTree: rootRoute.addChildren(routes),
+      history: createMemoryHistory({ initialEntries: ["/workflows"] }),
+    });
+    render(<RouterProvider router={router as never} />);
+    const column = (await screen.findByText("/workflows")).closest(
+      "[data-testid=shell-content]",
+    ) as HTMLElement;
+    // jsdom does not keep scroll offsets, so record what the shell sets.
+    let scrollLeft = 0;
+    Object.defineProperty(column, "scrollLeft", {
+      configurable: true,
+      get: () => scrollLeft,
+      set: (v: number) => {
+        scrollLeft = v;
+      },
+    });
+    column.scrollLeft = 125; // a phone visitor swiped the wide page sideways
+    await act(() => router.navigate({ to: "/experiments" }));
+    expect(await screen.findByText("/experiments")).toBeTruthy();
+    expect(column.scrollLeft).toBe(0);
   });
 
   it("has no simulated-data bar or desktop notice in operator builds", async () => {

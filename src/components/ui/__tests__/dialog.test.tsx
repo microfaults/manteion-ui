@@ -99,7 +99,6 @@ describe("Dialog focus return with an autofocused field", () => {
               <DialogTitle>New dataset</DialogTitle>
               <DialogDescription>Creates an empty dataset shell.</DialogDescription>
             </DialogHeader>
-            {/* biome-ignore lint/a11y/noAutofocus: the case under test */}
             <Input aria-label="Name" autoFocus />
           </DialogContent>
         </DialogRoot>
