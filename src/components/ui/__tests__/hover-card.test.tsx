@@ -40,6 +40,10 @@ describe("HoverCard", () => {
     fireEvent.keyDown(trigger, { key: "Escape" });
     await waitFor(() => expect(screen.queryByText("Phase facts")).toBeNull());
     expect(document.activeElement).toBe(trigger);
+    // And it stays closed past the hover open delay (400ms): no delayed
+    // open from the focus is still pending.
+    await act(() => new Promise((r) => setTimeout(r, 500)));
+    expect(screen.queryByText("Phase facts")).toBeNull();
   });
 
   it("closes when focus leaves the trigger", async () => {

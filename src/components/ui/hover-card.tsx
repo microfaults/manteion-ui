@@ -58,7 +58,12 @@ const HoverCardTrigger = React.forwardRef<
       ref={ref}
       onFocus={(event) => {
         onFocus?.(event);
-        if (!event.defaultPrevented) setOpen?.(true);
+        if (event.defaultPrevented || !setOpen) return;
+        setOpen(true);
+        // Radix's own focus handler would schedule another open after
+        // openDelay, which reopens the card if Escape closed it meanwhile.
+        // It skips itself when the event is marked handled.
+        event.preventDefault();
       }}
       {...props}
     />
