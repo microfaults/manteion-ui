@@ -1,35 +1,36 @@
 import { ListDetail } from "@/components/layout/list-detail";
 import { PageHeader } from "@/components/layout/topbar";
 import { RuleEditorPanel } from "@/components/rules/rule-editor-panel";
-import { listHeader, newRuleButton, ruleRow } from "@/components/rules/rules-page.styles";
+import { newRuleButton } from "@/components/rules/rules-page.styles";
+import { filterRules, ruleServices, useRulesSearch } from "@/components/rules/rules-search";
 import {
   TargetBadge,
   deriveTarget,
   ruleSubtitle,
   specLookup,
 } from "@/components/rules/target-badge";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@/components/ui/button";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DataTable,
+  type DataTableColumn,
+  TableToolbar,
+  sortRows,
+} from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { faultsApi, rulesApi } from "@/lib/api";
 import { NEW_ITEM, useDetailSelection } from "@/lib/use-detail-selection";
 import type { Rule } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
 export function RulesPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const { selected, select } = useDetailSelection();
+  const { sort, service, setSort, setService } = useRulesSearch();
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["rules"],
@@ -58,120 +59,136 @@ export function RulesPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["rules"] }),
   });
 
-  const filtered = (data ?? []).filter(
-    (r) =>
-      r.name.toLowerCase().includes(search.toLowerCase()) ||
-      r.service.toLowerCase().includes(search.toLowerCase()),
-  );
-
-  const totalEnabled = (data ?? []).filter((r) => r.enabled).length;
-  const isNew = selected === NEW_ITEM;
-
-  const list = (
-    <Card className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
-      <div className={listHeader()}>
-        <div>
-          <span className="text-sm font-semibold">Rules</span>
-          {data && (
-            <span className="ml-2 text-xs text-muted-foreground">
-              {data.length} total · {totalEnabled} enabled
-            </span>
-          )}
-        </div>
-        <div className="relative">
-          <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search rules…"
-            className="h-7 w-44 pl-8 text-xs"
+  const columns: DataTableColumn<Rule>[] = [
+    {
+      key: "name",
+      header: "Rule",
+      sortable: true,
+      wrap: true,
+      render: (r) => (
+        <>
+          <div className="font-mono text-mono-value font-medium text-mono">{r.name}</div>
+          <div className="text-small text-muted-foreground">{ruleSubtitle(r, specsById)}</div>
+        </>
+      ),
+    },
+    { key: "service", header: "Service", mono: true },
+    {
+      key: "target",
+      header: "Target",
+      render: (r) => <TargetBadge target={deriveTarget(r, specsById)} />,
+    },
+    { key: "priority", header: "Match priority", numeric: true, mono: true },
+    {
+      key: "enabled",
+      header: "Status",
+      align: "right",
+      fit: true,
+      render: (r) => (
+        <div className="flex justify-end">
+          <Switch
+            checked={r.enabled}
+            aria-label={`Enable ${r.name}`}
+            disabled={toggleEnabled.isPending}
+            onCheckedChange={() => toggleEnabled.mutate(r)}
           />
         </div>
-      </div>
+      ),
+    },
+  ];
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="pl-5">Rule</TableHead>
-              <TableHead>Service</TableHead>
-              <TableHead>Target</TableHead>
-              <TableHead className="text-right">Match priority</TableHead>
-              <TableHead className="pr-5 text-right">Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {isLoading && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-muted-foreground">
-                  Loading…
-                </TableCell>
-              </TableRow>
-            )}
-            {isError && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-muted-foreground">
-                  Could not reach manteion.
-                </TableCell>
-              </TableRow>
-            )}
-            {!isLoading && !isError && filtered.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-muted-foreground">
-                  {search
-                    ? "No rules match your search."
-                    : "No rules yet. Click New rule to create one."}
-                </TableCell>
-              </TableRow>
-            )}
-            {filtered.map((r) => (
-              <TableRow
-                key={r.id}
-                tabIndex={0}
-                data-row-id={r.id}
-                data-selected={selected === r.id || undefined}
-                className={ruleRow()}
-                onClick={() => select(r.id)}
-                onKeyDown={(e) => {
-                  // Keys on the row's switch stay with the switch.
-                  if (e.target !== e.currentTarget) return;
-                  if (e.key === "Enter" || e.key === " ") {
-                    // Space would scroll the list; Enter's keypress would
-                    // press whatever the panel focuses.
-                    e.preventDefault();
-                    select(r.id);
-                  }
-                }}
-              >
-                <TableCell className="pl-5">
-                  <div className="font-mono text-xs font-medium">{r.name}</div>
-                  <div className="mt-0.5 text-[11px] text-muted-foreground">
-                    {ruleSubtitle(r, specsById)}
-                  </div>
-                </TableCell>
-                <TableCell className="font-mono text-xs">{r.service}</TableCell>
-                <TableCell>
-                  <TargetBadge target={deriveTarget(r, specsById)} />
-                </TableCell>
-                <TableCell className="text-right font-mono text-xs tabular-nums">
-                  {r.priority}
-                </TableCell>
-                <TableCell className="pr-5" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex justify-end">
-                    <Switch
-                      checked={r.enabled}
-                      aria-label={`Enable ${r.name}`}
-                      disabled={toggleEnabled.isPending}
-                      onCheckedChange={() => toggleEnabled.mutate(r)}
-                    />
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-    </Card>
+  const all = data ?? [];
+  const rows = isError ? [] : sortRows(filterRules(all, search, service), columns, sort);
+  const query = search.trim();
+  const filtered = query !== "" || service !== null;
+  const clearFilters = () => {
+    setSearch("");
+    setService(null);
+  };
+  const isNew = selected === NEW_ITEM;
+
+  const serviceName = service ? <span className="font-mono">{service}</span> : null;
+  const noResultsTitle =
+    query && service ? (
+      <>
+        No rules match “{query}” in {serviceName}.
+      </>
+    ) : query ? (
+      <>No rules match “{query}”.</>
+    ) : (
+      <>No rules in {serviceName}.</>
+    );
+
+  const list = (
+    <DataTable<Rule>
+      className="flex-1"
+      caption="Rules"
+      columns={columns}
+      rows={rows}
+      selectedId={selected}
+      onRowClick={(r) => select(r.id)}
+      loading={isLoading}
+      sort={sort}
+      onSortChange={setSort}
+      toolbar={
+        <TableToolbar
+          search={search}
+          onSearch={setSearch}
+          searchLabel="Search rules"
+          placeholder="Search rules…"
+          filters={
+            <Select
+              size="sm"
+              aria-label="Filter by service"
+              className="w-auto min-w-40"
+              value={service ?? ""}
+              onValueChange={(v) => setService(v || null)}
+              options={[
+                { value: "", label: "All services" },
+                ...ruleServices(all, service).map((s) => ({ value: s, label: s, mono: true })),
+              ]}
+            />
+          }
+          shown={rows.length}
+          total={isLoading || isError ? undefined : all.length}
+          noun={["rule", "rules"]}
+        />
+      }
+      empty={
+        isError ? (
+          <EmptyState
+            kind="error"
+            title="Couldn't load rules"
+            description="Could not reach manteion — check VITE_MANTEION_URL and that manteion-go is running."
+            compact
+          />
+        ) : (
+          <EmptyState
+            title="No rules yet."
+            action={
+              <Button variant="outline" size="sm" onClick={() => select(NEW_ITEM)}>
+                New rule
+              </Button>
+            }
+            compact
+          />
+        )
+      }
+      noResults={
+        filtered && !isError ? (
+          <EmptyState
+            kind="no-results"
+            title={noResultsTitle}
+            action={
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            }
+            compact
+          />
+        ) : undefined
+      }
+    />
   );
 
   return (

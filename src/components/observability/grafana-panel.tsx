@@ -6,8 +6,12 @@
  *  - `src` present → the embedded iframe.
  *  - otherwise     → an empty-state tile: "embedding is off" when there is a
  *                    Grafana link to fall back to, "No panel configured" if not.
+ *
+ * Operator build only: nothing renders in the mock build, which draws its own
+ * charts.
  */
 import { GrafanaButton } from "@/components/observability/grafana-button";
+import { IS_MOCK } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import { AlertTriangle } from "lucide-react";
 
@@ -33,6 +37,7 @@ export function GrafanaPanel({
   grafanaUrl,
   style,
 }: GrafanaPanelProps) {
+  if (IS_MOCK) return null;
   return (
     <div className="rounded-lg border bg-card text-card-foreground" style={style}>
       <div className="flex items-start justify-between gap-3 border-b px-4 py-3">
@@ -42,7 +47,9 @@ export function GrafanaPanel({
             <p className="mt-0.5 font-mono text-xs text-muted-foreground">{window}</p>
           ) : null}
         </div>
-        <GrafanaButton href={grafanaUrl} label={`Open "${title}" in Grafana`} />
+        {grafanaUrl ? (
+          <GrafanaButton href={grafanaUrl} label={`Open "${title}" in Grafana`} />
+        ) : null}
       </div>
 
       <div className="p-3">

@@ -1,5 +1,6 @@
 import { RulesPage } from "@/components/rules/rules-page";
 import { renderWithRouter } from "@/test-utils/render-with-router";
+import { pickOption } from "@/test-utils/select";
 import type { Rule } from "@/types/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -50,6 +51,18 @@ const MOCK_RULES: Rule[] = [
     updated_at: "2026-01-01T00:00:00Z",
     match: {},
   },
+  {
+    id: "r3",
+    name: "shipping-cpu-stress",
+    service: "shippingservice",
+    enabled: true,
+    priority: 60,
+    mode: "background",
+    action: { type: "fault_spec", fault_spec_id: "spec-resource-cpu-80" },
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+    match: {},
+  },
 ];
 
 function renderRulesPage(path = "/") {
@@ -57,6 +70,11 @@ function renderRulesPage(path = "/") {
 }
 
 const rowOf = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
+
+const order = () =>
+  Array.from(document.querySelectorAll("tbody tr[data-row-id]")).map((r) =>
+    r.getAttribute("data-row-id"),
+  );
 
 describe("RulesPage list", () => {
   beforeEach(() => {
@@ -68,10 +86,14 @@ describe("RulesPage list", () => {
     });
   });
 
-  it("shows loading state initially", async () => {
+  it("shows skeleton rows, never a bare Loading…, while rules load", async () => {
     vi.mocked(rulesApi.listRules).mockImplementation(() => new Promise(() => {}));
     renderRulesPage();
-    expect(await screen.findByText("Loading…")).toBeTruthy();
+    const header = await screen.findByRole("columnheader", { name: "Rule" });
+    expect(screen.queryByText(/Loading/)).toBeNull();
+    const table = header.closest("table") as HTMLElement;
+    expect(table.parentElement?.getAttribute("aria-busy")).toBe("true");
+    expect(within(table).getAllByRole("row")).toHaveLength(7);
   });
 
   it("renders rule names after load", async () => {
@@ -83,7 +105,7 @@ describe("RulesPage list", () => {
   it("shows count summary", async () => {
     renderRulesPage();
     await screen.findByText("hang-productcatalogservice");
-    expect(screen.getByText(/2 total · 1 enabled/)).toBeTruthy();
+    expect(screen.getByText("3 rules")).toBeTruthy();
   });
 
   it("labels a cache-box rule by its mode", async () => {
@@ -96,7 +118,8 @@ describe("RulesPage list", () => {
   it("shows error state when fetch fails", async () => {
     vi.mocked(rulesApi.listRules).mockRejectedValue(new Error("network error"));
     renderRulesPage();
-    expect(await screen.findByText(/Could not reach manteion/)).toBeTruthy();
+    expect(await screen.findByText("Couldn't load rules")).toBeTruthy();
+    expect(screen.getByText(/Could not reach manteion/)).toBeTruthy();
   });
 
   it("filters rules by search term", async () => {
@@ -113,7 +136,125 @@ describe("RulesPage list", () => {
     renderRulesPage();
     await screen.findByText("hang-productcatalogservice");
     await user.type(screen.getByPlaceholderText("Search rules…"), "zzznomatch");
-    expect(screen.getByText(/No rules match your search/)).toBeTruthy();
+    expect(screen.getByText("No rules match “zzznomatch”.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(order()).toEqual(["r1", "r2", "r3"]);
+  });
+
+  it("sorts by rule name from the column header and keeps the order in the URL", async () => {
+    const user = userEvent.setup();
+    const { router } = renderRulesPage();
+    await screen.findByText("cart-ingress-500");
+    const th = screen.getByRole("columnheader", { name: "Rule" });
+    await user.click(within(th).getByRole("button", { name: "Rule" }));
+    expect(order()).toEqual(["r2", "r1", "r3"]);
+    expect(th.getAttribute("aria-sort")).toBe("ascending");
+    expect(router.state.location.search).toMatchObject({ sort: "name", dir: "asc" });
+    await user.click(within(th).getByRole("button", { name: "Rule" }));
+    expect(order()).toEqual(["r3", "r1", "r2"]);
+    expect(th.getAttribute("aria-sort")).toBe("descending");
+    expect(router.state.location.search).toMatchObject({ sort: "name", dir: "desc" });
+    await user.click(within(th).getByRole("button", { name: "Rule" }));
+    expect(order()).toEqual(["r1", "r2", "r3"]);
+    expect(th.getAttribute("aria-sort")).toBe("none");
+    expect(router.state.location.search).not.toHaveProperty("sort");
+  });
+
+  it("filters by service from the toolbar, keeps the filter in the URL and counts what is shown", async () => {
+    const user = userEvent.setup();
+    const { router } = renderRulesPage();
+    await screen.findByText("cart-ingress-500");
+    await pickOption(
+      user,
+      screen.getByRole("combobox", { name: "Filter by service" }),
+      "cartservice",
+    );
+    await waitFor(() => expect(order()).toEqual(["r2"]));
+    expect(router.state.location.search).toMatchObject({ service: "cartservice" });
+    const count = screen.getByText("1 of 3 rules");
+    expect(count.getAttribute("aria-live")).toBe("polite");
+  });
+
+  it("restores sort and filter from the URL", async () => {
+    renderRulesPage("/?sort=name&dir=desc&service=cartservice");
+    await screen.findByText("cart-ingress-500");
+    expect(order()).toEqual(["r2"]);
+    expect(screen.getByRole("columnheader", { name: "Rule" }).getAttribute("aria-sort")).toBe(
+      "descending",
+    );
+    expect(screen.getByText("1 of 3 rules")).toBeTruthy();
+  });
+
+  it("ignores sort and filter values it does not know", async () => {
+    renderRulesPage("/?sort=priority&dir=sideways&service=");
+    await screen.findByText("cart-ingress-500");
+    expect(order()).toEqual(["r1", "r2", "r3"]);
+    expect(screen.getByText("3 rules")).toBeTruthy();
+    for (const th of screen.getAllByRole("columnheader")) {
+      const sort = th.getAttribute("aria-sort");
+      if (sort !== null) expect(sort).toBe("none");
+    }
+  });
+
+  it("keeps sort and filter when a rule opens and closes", async () => {
+    const user = userEvent.setup();
+    const { router } = renderRulesPage("/?sort=name&dir=asc&service=cartservice");
+    await screen.findByText("cart-ingress-500");
+    await user.click(rowOf("cart-ingress-500"));
+    expect(router.state.location.search).toMatchObject({
+      selected: "r2",
+      sort: "name",
+      dir: "asc",
+      service: "cartservice",
+    });
+    const panel = screen.getByRole("region", { name: "Details" });
+    await within(panel).findByDisplayValue("cart-ingress-500");
+    await user.click(within(panel).getByRole("button", { name: "Close panel" }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("selected"));
+    expect(router.state.location.search).toMatchObject({
+      sort: "name",
+      dir: "asc",
+      service: "cartservice",
+    });
+  });
+
+  it("names the filters when nothing matches, and clears them", async () => {
+    const user = userEvent.setup();
+    const { router } = renderRulesPage("/?service=cartservice");
+    await screen.findByText("cart-ingress-500");
+    const search = screen.getByPlaceholderText("Search rules…");
+    await user.type(search, "zzz");
+    const title = screen.getByText(
+      (_, el) => el?.textContent === "No rules match “zzz” in cartservice.",
+    );
+    expect(within(title).getByText("cartservice").className).toContain("font-mono");
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect((search as HTMLInputElement).value).toBe("");
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty("service"));
+    expect(order()).toEqual(["r1", "r2", "r3"]);
+  });
+
+  it("offers New rule when there are no rules", async () => {
+    vi.mocked(rulesApi.listRules).mockResolvedValue([]);
+    const user = userEvent.setup();
+    const { router } = renderRulesPage();
+    const empty = await screen.findByText("No rules yet.");
+    const table = empty.closest("table") as HTMLElement;
+    expect(table).toBeTruthy();
+    await user.click(within(table).getByRole("button", { name: "New rule" }));
+    expect(router.state.location.search).toMatchObject({ selected: "new" });
+  });
+
+  it("keeps a click on a row's switch with the switch", async () => {
+    vi.mocked(rulesApi.updateRule).mockResolvedValue(MOCK_RULES[1] as Rule);
+    const user = userEvent.setup();
+    const { router } = renderRulesPage();
+    await screen.findByText("cart-ingress-500");
+    vi.mocked(rulesApi.updateRule).mockClear();
+    await user.click(screen.getByRole("switch", { name: "Enable cart-ingress-500" }));
+    await waitFor(() => expect(rulesApi.updateRule).toHaveBeenCalledTimes(1));
+    expect(router.state.location.search).not.toHaveProperty("selected");
+    expect(screen.queryByRole("region", { name: "Details" })).toBeNull();
   });
 
   it("opens a rule from its row and puts it in the URL", async () => {

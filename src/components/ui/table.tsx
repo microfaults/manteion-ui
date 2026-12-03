@@ -1,6 +1,7 @@
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import * as React from "react";
 
-import { cn } from "@/lib/utils";
+import { cn, middle } from "@/lib/utils";
 
 const alignClass = {
   left: "text-left",
@@ -9,6 +10,8 @@ const alignClass = {
 } as const;
 
 type Align = keyof typeof alignClass;
+
+export type SortDirection = "asc" | "desc";
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
   ({ className, ...props }, ref) => (
@@ -48,24 +51,37 @@ const TableFooter = React.forwardRef<
 TableFooter.displayName = "TableFooter";
 
 export interface TableRowProps extends React.HTMLAttributes<HTMLTableRowElement> {
-  /** Pin the row highlighted (selected detail row). */
+  /** The open row of a list and detail: `aria-selected`, a primary-muted
+   *  fill and a 2px primary bar on the first cell. */
   selected?: boolean;
-  /** Show a hover background + pointer cursor + button affordance. */
+  /** A row that opens something: a tab stop with hover on `accent`; Enter or
+   *  Space on the row itself calls `onClick`. It keeps the `row` role. */
   clickable?: boolean;
 }
 
 const TableRow = React.forwardRef<HTMLTableRowElement, TableRowProps>(
-  ({ className, selected, clickable, role, tabIndex, ...props }, ref) => (
+  ({ className, selected, clickable, tabIndex, onClick, onKeyDown, ...props }, ref) => (
     <tr
       ref={ref}
       data-state={selected ? "selected" : undefined}
-      role={clickable ? (role ?? "button") : role}
+      aria-selected={selected ? true : undefined}
       tabIndex={clickable ? (tabIndex ?? 0) : tabIndex}
+      onClick={onClick}
+      onKeyDown={(e) => {
+        onKeyDown?.(e);
+        if (!clickable || !onClick || e.defaultPrevented) return;
+        // Keys on a control inside the row stay with that control.
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          // Space would scroll the list.
+          e.preventDefault();
+          onClick(e as unknown as React.MouseEvent<HTMLTableRowElement>);
+        }
+      }}
       className={cn(
-        "border-b transition-colors data-[state=selected]:bg-primary-muted",
-        clickable
-          ? "cursor-pointer hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-          : "hover:bg-accent",
+        "border-b transition-colors duration-fast ease-standard hover:bg-accent",
+        "data-[state=selected]:bg-primary-muted [&[data-state=selected]>td]:bg-primary-muted [&[data-state=selected]>td:first-child]:[box-shadow:inset_2px_0_0_var(--primary)]",
+        clickable && "focus-inset cursor-pointer",
         className,
       )}
       {...props}
@@ -76,45 +92,128 @@ TableRow.displayName = "TableRow";
 
 export interface TableHeadProps extends React.ThHTMLAttributes<HTMLTableCellElement> {
   align?: Align;
+  /** Right-aligned, for numbers. */
+  numeric?: boolean;
+  /** The header is a button that cycles the sort. */
+  sortable?: boolean;
+  /** This column's sort, if it is the sorted one. */
+  sort?: SortDirection | null;
+  onSort?: () => void;
 }
 
+const SORT_ARIA = { asc: "ascending", desc: "descending" } as const;
+
 const TableHead = React.forwardRef<HTMLTableCellElement, TableHeadProps>(
-  ({ className, align = "left", ...props }, ref) => (
-    <th
-      ref={ref}
-      className={cn(
-        "sticky top-0 z-10 h-10 bg-card px-2 align-middle font-mono text-mono-label uppercase text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
-        alignClass[align],
-        className,
-      )}
-      {...props}
-    />
-  ),
+  ({ className, align, numeric, sortable, sort, onSort, children, ...props }, ref) => {
+    const ariaSort = sortable ? (sort ? SORT_ARIA[sort] : "none") : undefined;
+    const Glyph = sort === "asc" ? ArrowUp : sort === "desc" ? ArrowDown : ArrowUpDown;
+    return (
+      <th
+        ref={ref}
+        scope="col"
+        aria-sort={ariaSort}
+        className={cn(
+          "sticky top-0 z-sticky h-10 whitespace-nowrap border-b border-border-strong bg-surface-sunken px-2 align-middle font-mono text-mono-label uppercase text-muted-foreground [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+          alignClass[align ?? (numeric ? "right" : "left")],
+          sort && "text-foreground",
+          className,
+        )}
+        {...props}
+      >
+        {sortable ? (
+          <button
+            type="button"
+            onClick={onSort}
+            className="-mx-1 inline-flex h-6 items-center gap-1 rounded-sm px-1 uppercase transition-colors duration-fast ease-standard hover:bg-accent hover:text-foreground"
+          >
+            {children}
+            <Glyph aria-hidden="true" className="size-3 shrink-0" />
+          </button>
+        ) : (
+          children
+        )}
+      </th>
+    );
+  },
 );
 TableHead.displayName = "TableHead";
 
 export interface TableCellProps extends React.TdHTMLAttributes<HTMLTableCellElement> {
   align?: Align;
-  /** JetBrains Mono + tabular nums — for IDs, latencies, versions. */
+  /** JetBrains Mono — for ids, latencies, versions. */
   mono?: boolean;
-  /** Muted-foreground text — for timestamps / secondary cells. */
+  /** Muted-foreground text — for timestamps and secondary cells. */
   muted?: boolean;
+  /** Right-aligned tabular figures. */
+  numeric?: boolean;
+  /** As narrow as its content. */
+  fit?: boolean;
+  /** `true` ends free text with an ellipsis; `"middle"` keeps the head and
+   *  tail of an id. Service names are never cut. */
+  truncate?: boolean | "middle";
+  /** Where `truncate="middle"` cuts; default 28. */
+  maxChars?: number;
+  /** Let the cell break onto more lines. */
+  wrap?: boolean;
 }
 
 const TableCell = React.forwardRef<HTMLTableCellElement, TableCellProps>(
-  ({ className, align = "left", mono, muted, ...props }, ref) => (
-    <td
-      ref={ref}
-      className={cn(
-        "h-12 px-2 py-2 align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
-        alignClass[align],
-        mono && "font-mono tabular-nums",
-        muted && "text-muted-foreground",
-        className,
-      )}
-      {...props}
-    />
-  ),
+  (
+    {
+      className,
+      align,
+      mono,
+      muted,
+      numeric,
+      fit,
+      truncate,
+      maxChars = 28,
+      wrap,
+      children,
+      title,
+      ...props
+    },
+    ref,
+  ) => {
+    const text =
+      typeof children === "string" || typeof children === "number" ? String(children) : null;
+    let content: React.ReactNode = children;
+    let cellTitle = title;
+    if (truncate === "middle" && text !== null) {
+      const shown = middle(text, maxChars);
+      if (shown !== text) {
+        cellTitle = text;
+        content = (
+          <>
+            <span aria-hidden="true">{shown}</span>
+            <span className="sr-only">{text}</span>
+          </>
+        );
+      }
+    } else if (truncate && text !== null) {
+      cellTitle = text;
+    }
+    return (
+      <td
+        ref={ref}
+        title={cellTitle}
+        className={cn(
+          "h-12 px-2 py-2 align-middle [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]",
+          alignClass[align ?? (numeric ? "right" : "left")],
+          mono && "font-mono text-mono-value text-mono tabular-nums",
+          numeric && "tabular-nums",
+          muted && "text-muted-foreground",
+          fit && "w-px whitespace-nowrap",
+          truncate === true && "max-w-0 overflow-hidden text-ellipsis whitespace-nowrap",
+          wrap && "whitespace-normal",
+          className,
+        )}
+        {...props}
+      >
+        {content}
+      </td>
+    );
+  },
 );
 TableCell.displayName = "TableCell";
 

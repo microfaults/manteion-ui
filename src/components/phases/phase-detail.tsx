@@ -9,6 +9,7 @@
 import { AcceleratedTag } from "@/components/experiments/accelerated-tag";
 import {
   MetricsGrid,
+  MetricsGridSkeleton,
   latencyDecimals,
   phaseProvenance,
 } from "@/components/experiments/phase-row-results";
@@ -432,7 +433,9 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
             the zeus run summary.
           </p>
         ) : results.isLoading ? (
-          <p className="mt-2 text-xs text-muted-foreground">Loading results…</p>
+          <div className="mt-3">
+            <MetricsGridSkeleton />
+          </div>
         ) : metrics ? (
           <div className="mt-3 grid gap-3 md:grid-cols-[1fr_16rem]">
             <MetricsGrid metrics={metrics} phaseId={phaseId} />

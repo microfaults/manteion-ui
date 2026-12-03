@@ -178,3 +178,18 @@ export function formatFinite(
 ): string {
   return value != null && Number.isFinite(value) ? format(value) : "—";
 }
+
+/** A percentage, design-system style: no space; two decimals below 1%, one
+ *  below 10%, none above. 0 → "0.00%", 1.43 → "1.4%", 91.4 → "91%". */
+export function formatPercent(pct: number): string {
+  const abs = Math.abs(pct);
+  const digits = abs < 1 ? 2 : abs < 10 ? 1 : 0;
+  return `${pct.toFixed(digits)}%`;
+}
+
+/** A latency in milliseconds to one decimal, switching to seconds at
+ *  1000 ms: 148.26 → { "148.3", "ms" }, 1234 → { "1.2", "s" }. */
+export function formatLatencyMs(ms: number): { value: string; unit: "ms" | "s" } {
+  if (Math.abs(ms) >= 1000) return { value: (ms / 1000).toFixed(1), unit: "s" };
+  return { value: ms.toFixed(1), unit: "ms" };
+}

@@ -192,8 +192,13 @@ Built to the Manteion design system on shadcn, Radix and Tailwind token keys (`s
 | **EmptyState**, **Skeleton** | empty / no-results / no-data / error; lines, circle | Skeletons appear after 300ms and shimmer at the pulse duration. |
 | **CodeBlock**, **InlineId**, **CopyButton** | block / inline | Ids cut in the middle with the full value for screen readers; "Copied" announced in a polite live region. |
 | **Card** | default | Padding 24, border `border`, radius 8. Slots: header / content / footer. |
-| **StatCard** | default / delta-positive / delta-negative | Label + 30px number + optional delta pill. Used on Dashboard + experiment overview. |
-| **Table** | default | Head row `h-12`, body row `h-12`. Left-align text, right-align numbers, mono for latencies. |
+| **StatCard** | default; delta good / bad / neutral; simulated; loading / empty / error | Mono-label caps label, 32px display value with its unit in muted text, a signed change (true minus) coloured by tone (up good, down bad by default). `simulated` puts the "Simulated" badge top right in place of the icon. Loading shows skeletons; empty and error show "—" with "No data for this range" or the error in `destructive`. Used on the Dashboard, the run page and the phase page. |
+| **SparklineTile** | default; simulated; loading / empty | A StatCard with a decorative 36px sparkline (1.75px line, 14% area, a dot on the latest sample) under the value; the change is neutral unless told otherwise; empty keeps the height with a dashed baseline. The Dashboard's Observability row. `ObservabilityCard` and `MiniBars` remain as thin wrappers over SparklineTile and Sparkline. |
+| **Table**, **DataTable** | primitives; DataTable `compact` 36px / `comfortable` 48px rows | Primitives: sticky mono-label header band on `surface-sunken` with a `border-strong` underline; sortable heads are buttons with `aria-sort`; clickable rows stay rows (a tab stop, Enter or Space opens), the selected row has `aria-selected`, `primary-muted` and a 2px `primary` bar; cells can be numeric, fit, truncated or cut in the middle (ids, with the full value for screen readers). DataTable adds the frame, one scroll area under the sticky header, a toolbar (search, filters, a polite count such as "6 of 14 rules"), skeleton rows while loading (`aria-busy`), and empty and no-results states inside the frame. Rules uses DataTable; other lists keep the primitives until they move. **FilterChip** (pressed with a check and tint) is built for the Faults list. |
+| **MetricRangeSelector** | ranges `5m` `15m` `30m` `1h` `6h`; Live | A segmented control: a radio group named "Time range" (each range reads "Last 30m", arrow keys move and select), then Live as a toggle button. `showLive={false}` hides Live. |
+| **TimeSeriesChart** | card / bare; loading / empty / error; simulated | Hand-drawn SVG: y axis from zero with four round ticks, phase bands (the fault band tinted), series 1 and 2 solid and dashed from 3, line ends labelled for three series or fewer, otherwise a legend. The plot is `role="img"` with a summary; Tab then ← → Home End move a readout announced in a polite live region, Escape hides it; "View as table" lists every sample at the precision it was recorded with. |
+| **PhaseComparison** | plain / fault / pending bars | One metric per phase with its value on every bar and its change against the first phase; built and tested, not yet used by a screen. |
+| **GrafanaPanel**, **GrafanaButton**, **PrometheusErrorBanner** | default | Operator build only: none renders when `VITE_USE_MOCK` is on, and Grafana appears only with `VITE_GRAFANA_URL`. |
 | **AppShell** (`layout/shell.tsx`, `sidebar.tsx`, `sidebar-item.tsx`) | sidebar / rail / drawer | A fixed frame: the window never scrolls, each page body does. Sidebar 240px, a 56px icon rail on request; below 900px an app bar and a Radix Dialog drawer. |
 | **Sidebar item** | default / active; rail | Router link with `aria-current="page"`; active = `sidebar-accent` row and a 2px `sidebar-primary` bar. In the rail the glyph alone, named by `aria-label` and a tooltip. |
 | **PageHeader** (`layout/topbar.tsx`) | crumbs, mono title, meta, actions, tab band | 56px and sticky. The environment, then ancestors, then the page's only `h1`; sets the document title. Below 900px a back link replaces the crumbs. |
@@ -226,6 +231,8 @@ Purpose: one glance at "is the platform healthy, is anything running, what's the
 - Experiments queued
 - Active faults (count of enabled fault/cache-box rules, with breakdown by type: inline/network/cache-box)
 
+**Observability row — 4 SparklineTiles** (request rate in req/s, p99 latency, error rate, cache-box hit rate) with a MetricRangeSelector (5m, 15m, 30m, 1h). In the mock build every number tile on the page carries the "Simulated" badge, the heading is "Observability" rather than "Live observability", Live is hidden and nothing mentions Grafana. Operator builds keep "Live observability" with the subtitle `Prometheus · <namespace>`, offer Live, show the Prometheus error banner on a failed query, and put an "Open in Grafana" button on each tile only when `VITE_GRAFANA_URL` is set.
+
 **Middle row — Recent experiments table** (8 rows):
 - columns: Experiment name (+ workflows subtitle) · Workflows · Phase · Started · Duration · p99 · Status badge
 - Each row is an experiment, not an individual zeus run. The Workflows column shows all workflows associated with that experiment.
@@ -246,7 +253,7 @@ Remove from current mockup: "Failing Services 1" as a card-inside-a-card pattern
 The "Fault Inject" screen today conflates "create a rule" with "run an experiment." Split them: this screen is purely **CRUD over `Rule`**, and rules reference fault primitives from the Faults library.
 
 - Header with "New rule" (primary blue).
-- Left: rule table — Name · Service · Mode (Fault / Cache-box) · Target (fault primitive name or cache-box mode) · Enabled switch · Priority.
+- Left: rule table (a DataTable) — Rule (name and subtitle) · Service · Target · Match priority · Status (enable switch). Sort by rule name from the header (ascending, descending, off; `sort=name&dir=asc|desc` in the URL), filter by service from the toolbar (`service=<name>`), search by name or service (kept local), and a polite count ("6 of 14 rules"). Sort and filter survive opening and closing a rule and a reload; unknown values are ignored. Skeleton rows while loading; "No rules yet." with New rule, or a no-results state naming the filters with Clear filters.
 - Right, on select: **Rule editor panel**:
   - Name, Service (select), Enabled switch, Priority (int).
   - **Target** — radio: "Apply a fault" → Fault-primitive picker (from Faults library, with inline preview of params); or "Cache-box mode" → radio of passthrough / replay / replay-with-delay.
@@ -288,7 +295,7 @@ Library of reusable fault primitives. A fault primitive is a named, parameterize
 **Detail view (tabs):**
 1. **Overview** — summary card (name, hypothesis, services targeted), `Run` primary action if status is draft.
 2. **Phases** — phase timeline editor. Rows are phases (`baseline`, `isolation-1a`, `isolation-1b`, `isolation-2a`, `isolation-2b`, `combined`). Columns are: Rule state (what atropos rules apply), Workflow, Dataset, VUs, Duration, Status pill. Drag to reorder. "Add phase" inserts a configured row.
-3. **Observability** — a 2×2 grid of Grafana panel embeds scoped to the experiment's time window and service targets: p99 per workflow, request rate per service, error-rate, cache-hit-rate (once cache-box is active). Each panel has an "Open in Grafana" link. Source panels live in the existing `faults-lab/experiments` Grafana dashboard; the UI embeds them via `d-solo` iframes with `from` and `to` query params derived from phase timestamps.
+3. **Observability** — per-phase charts on the planned timeline, one band per phase (the fault phase tinted): Latency (p95 and p50), Request rate and Error rate. Each finished phase contributes one value at the middle of its window, because a phase reports one summary when it ends; no per-interval series is drawn or made up. Every measured value is drawn as a point, so a run with one finished phase still shows its figures; a band too narrow for its name is left unlabelled. Before any phase ends the tab says "No completed phases yet"; while finished phases' results load the charts show their loading state, and a failed fetch says "Couldn't load phase results". In the mock build the sample's recorded figures are dated ("recorded on 2026-08-25") and anything generated carries the "Simulated" badge. Operator builds with `VITE_GRAFANA_URL` show the four Grafana panels instead (see 7.10).
 4. **Logs** — aggregated SSE tail across all runs in the experiment, filterable by phase.
 
 **No Decomposition tab.** The latency-decomposition math (Δ_service, interaction matrix) is not exposed in the UI until the research assumptions are settled. See §8 for the parking-lot note.
@@ -309,6 +316,8 @@ Library of reusable fault primitives. A fault primitive is a named, parameterize
 - Detail: config block, vegeta result summary, dedup-bypass stats.
 
 ### 7.10 Grafana embed pattern (cross-cutting)
+
+Operator builds with `VITE_GRAFANA_URL` only; the mock build (the public demo) never renders a Grafana panel, link or word.
 
 Live perf views are Grafana panels embedded as iframes (panel's `/d-solo/...` URL with `theme=light`, `orgId=1`, `from`, `to`, and `var-service` query params). The UI owns:
 
@@ -340,7 +349,7 @@ Ranked by how much they block the experiment loop.
 3. ~~**Run detail with live SSE tail.**~~ Superseded — `/api/v1/runs` was retired ("a run is a phase"); the Phase detail polls zeus run state every 5 s and shows time-based progress. SSE stays deferred (zeus only emits `run.state`).
 4. **Services / SDK instances detail.** Today's dashboard row has `last tested`; the UI has no way to inspect a specific SDK instance's rule-version lag or kill-switch it.
 5. ~~**Cache-box mode in the rule editor.**~~ Done — Rule editor has "Apply a fault" / "Use cache-box" target selector.
-6. ~~**Grafana panel embeds.**~~ Done — GrafanaPanel component built; embedded on Dashboard and Experiment detail Observability tab.
+6. ~~**Grafana panel embeds.**~~ Done — GrafanaPanel on the experiment's Observability tab and Grafana buttons on the Dashboard tiles, in operator builds with `VITE_GRAFANA_URL` only.
 
 **Important (Phase 2 UI):**
 6. **Datasets screen.** Without it, the operator uploads via `curl` or inline JSON. OK for debugging, not OK for the product.

@@ -396,6 +396,11 @@ export interface RecordedPhaseResult {
   dropped_iterations: number;
 }
 
+/** The day the sample's figures were recorded: experiment `exp12-dose` on
+ *  the real testbed. Charts and labels that show SAMPLE_RECORDED_RESULTS carry
+ *  this date. */
+export const SAMPLE_RECORDED_ON = "2026-08-25";
+
 /** Browse workflow of `exp12-dose` on the real testbed, 2026-08-25 (phases
  *  p1-plain, p4-lat50, p9-plain-end), keyed by the sample's phase names. The
  *  mock engine replays these for an unmodified sample phase that runs to its

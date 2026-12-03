@@ -5,9 +5,9 @@
  */
 
 import { ExperimentActions } from "@/components/experiments/experiment-actions";
+import { ExperimentObservability } from "@/components/experiments/experiment-observability";
 import { latencyDecimals, phasesProvenance } from "@/components/experiments/phase-row-results";
 import { type PhaseAction, PhaseTimeline } from "@/components/experiments/phase-timeline";
-import { GrafanaPanel } from "@/components/observability/grafana-panel";
 import { StatCard } from "@/components/stat-card";
 import { StatusPill } from "@/components/status-pill";
 import { Tabs } from "@/components/ui/tabs";
@@ -15,7 +15,6 @@ import { experimentsApi, phasesApi, rulesApi, workflowsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { IS_MOCK } from "@/lib/env";
 import type { RuleRef } from "@/lib/experiment-draft";
-import { type GrafanaMetric, grafanaDashboardUrl, grafanaPanelSrc } from "@/lib/grafana";
 import { experimentStatusPill } from "@/lib/status-kinds";
 import { formatCount, formatDurationMs, formatLatencyUs, formatRelative } from "@/lib/utils";
 import {
@@ -126,12 +125,6 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
     ? phasesProvenance(exp.phases.filter((p) => p.status === "completed").map((p) => p.id))
     : "harvested";
   const services = exp.targeted_services.length ? exp.targeted_services : footprint(exp, rules);
-  const grafanaBase = import.meta.env.VITE_GRAFANA_URL as string | undefined;
-  const grafanaEmbed = import.meta.env.VITE_GRAFANA_EMBED === "true";
-  const window = exp.started_at ? { from: exp.started_at, to: exp.completed_at } : undefined;
-  const windowLabel = exp.started_at
-    ? `${formatRelative(exp.started_at)} → ${exp.completed_at ? formatRelative(exp.completed_at) : "now"}`
-    : "not started";
 
   return (
     <div className="space-y-5">
@@ -297,31 +290,7 @@ export function ExperimentDetail({ experimentId, onDeleted, now }: ExperimentDet
         </section>
       ) : null}
 
-      {tab === "observability" ? (
-        <section aria-label="Observability" className="grid gap-4 md:grid-cols-2">
-          {(
-            [
-              ["Requests / sec", "requests-sec"],
-              ["p99 latency", "p99-latency"],
-              ["Error rate", "error-rate"],
-              ["Cache-box hit rate", "cache-hit-rate"],
-            ] as const
-          ).map(([title, metric]) => (
-            <GrafanaPanel
-              key={metric}
-              title={title}
-              window={windowLabel}
-              src={
-                window
-                  ? grafanaPanelSrc(grafanaBase, metric as GrafanaMetric, window, grafanaEmbed)
-                  : undefined
-              }
-              grafanaUrl={grafanaDashboardUrl(grafanaBase, metric as GrafanaMetric, window)}
-              height={220}
-            />
-          ))}
-        </section>
-      ) : null}
+      {tab === "observability" ? <ExperimentObservability experiment={exp} /> : null}
     </div>
   );
 }

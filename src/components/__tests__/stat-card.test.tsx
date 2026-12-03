@@ -8,4 +8,64 @@ describe("StatCard", () => {
     expect(screen.getByText("412 req/s").className).toContain("tabular-nums");
     expect(screen.getByText("faults-lab · last 5 min").className).not.toContain("tabular-nums");
   });
+
+  it("sets the label in mono-label caps and the value in display type", () => {
+    render(<StatCard label="Worst p99" value="366.3" />);
+    const label = screen.getByText("Worst p99").className.split(" ");
+    for (const c of ["font-mono", "text-mono-label", "uppercase", "text-muted-foreground"]) {
+      expect(label).toContain(c);
+    }
+    expect(screen.getByText("366.3").className).toContain("text-display");
+  });
+
+  it("puts the unit after the value in muted text", () => {
+    render(<StatCard label="p95" value="10.5" unit="ms" />);
+    const unit = screen.getByText("ms");
+    expect(unit.className).toContain("text-muted-foreground");
+    expect(unit.previousSibling?.textContent ?? unit.parentElement?.firstChild?.textContent).toBe(
+      "10.5",
+    );
+  });
+
+  it("colours the change by tone: up good and down bad by default, tone overrides, flat neutral", () => {
+    const { rerender } = render(
+      <StatCard label="p95" value="364.9" delta={{ value: "+354.4 ms", direction: "up" }} />,
+    );
+    expect(screen.getByText("+354.4 ms").className).toContain("text-status-healthy");
+    rerender(<StatCard label="p95" value="8.4" delta={{ value: "−2.1 ms", direction: "down" }} />);
+    expect(screen.getByText("−2.1 ms").className).toContain("text-status-down");
+    rerender(
+      <StatCard
+        label="p95"
+        value="364.9"
+        delta={{ value: "+354.4 ms", direction: "up", tone: "bad" }}
+      />,
+    );
+    expect(screen.getByText("+354.4 ms").className).toContain("text-status-down");
+    rerender(<StatCard label="p95" value="8" delta={{ value: "0 ms", direction: "flat" }} />);
+    expect(screen.getByText("0 ms").className).toContain("text-muted-foreground");
+  });
+
+  it("shows the Simulated badge in place of the icon", () => {
+    render(<StatCard label="Requests" value="817" icon={<span>ICON</span>} simulated />);
+    expect(screen.getByText("Simulated")).toBeTruthy();
+    expect(screen.queryByText("ICON")).toBeNull();
+  });
+
+  it("loads, empties and fails in place", () => {
+    const { container, rerender } = render(<StatCard label="Requests" value="817" loading />);
+    expect(container.querySelector("[aria-busy='true']")).toBeTruthy();
+    expect(screen.queryByText("817")).toBeNull();
+    rerender(<StatCard label="Requests" value="817" empty />);
+    expect(screen.getByRole("img", { name: "No data" }).textContent).toBe("—");
+    expect(screen.getByText("No data for this range")).toBeTruthy();
+    rerender(<StatCard label="Requests" value="817" error="Couldn't load results" />);
+    expect(screen.getByRole("img", { name: "No data" }).textContent).toBe("—");
+    expect(screen.getByText("Couldn't load results").className).toContain("text-destructive");
+  });
+
+  it("ignores accent", () => {
+    const { container } = render(<StatCard label="Requests" value="817" accent="red" />);
+    expect(container.innerHTML).not.toMatch(/status-down|bg-primary|h-0\.5/);
+  });
 });

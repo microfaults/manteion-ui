@@ -1,10 +1,15 @@
 import { ExperimentDetail } from "@/components/experiments/experiment-detail";
+import {
+  SAMPLE_EXPERIMENT_ID,
+  SAMPLE_RECORDED_RESULTS,
+  mockExperiments,
+} from "@/lib/api/mock-fixtures";
 import { byTextContent } from "@/test-utils/text";
-import type { Experiment } from "@/types/api";
+import type { Experiment, PhaseResults } from "@/types/api";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type React from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const env = vi.hoisted(() => ({ isMock: false }));
 vi.mock("@/lib/env", () => ({
@@ -300,5 +305,264 @@ describe("ExperimentDetail", () => {
     expect(screen.getByText(/3 phases measured/)).toBeTruthy();
     expect(screen.getByText(/· plain-end$/)).toBeTruthy();
     expect(screen.queryByText("1.7k")).toBeNull();
+  });
+
+  describe("the Observability tab", () => {
+    const template = mockExperiments.find((e) => e.id === SAMPLE_EXPERIMENT_ID) as Experiment;
+    const SAMPLE: Experiment = {
+      ...template,
+      status: "completed",
+      started_at: "2026-06-01T00:00:00Z",
+      completed_at: "2026-06-01T00:06:00Z",
+      phases: template.phases.map((p) => ({
+        ...p,
+        status: "completed",
+        started_at: "2026-06-01T00:00:00Z",
+        completed_at: "2026-06-01T00:02:00Z",
+      })),
+    };
+    const PENDING: Experiment = {
+      ...template,
+      phases: template.phases.map((p) => ({ ...p, status: "pending" })),
+    };
+
+    // The phase's stored results, built from the recorded figures as the
+    // mock engine stores them.
+    const recordedResults = (phaseId: string): PhaseResults => {
+      const phase = SAMPLE.phases.find((p) => p.id === phaseId);
+      const rec = SAMPLE_RECORDED_RESULTS[phase?.name ?? ""];
+      const w = phase?.workflows[0];
+      if (!phase || !rec || !w) throw new Error(`no recording for ${phaseId}`);
+      return {
+        workflow_results: [
+          {
+            phase_id: phaseId,
+            workflow_id: w.workflow_id,
+            request_count: rec.request_count,
+            error_count: 0,
+            error_rate: rec.error_rate,
+            throughput_rps: rec.request_count / (w.duration_sec ?? 120),
+            latency_p50_us: Math.round(rec.p50_ms * 1000),
+            latency_p95_us: Math.round(rec.p95_ms * 1000),
+            latency_p99_us: Math.round(rec.p99_ms * 1000),
+            computed_at: "2026-06-01T00:02:00Z",
+          },
+        ],
+        service_latency: [],
+        service_cache: [],
+      };
+    };
+
+    const openTab = async (exp: Experiment) => {
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue(exp);
+      vi.mocked(experimentsApi.getPhaseResults).mockImplementation(async (_e, id) =>
+        recordedResults(id),
+      );
+      render(wrap(<ExperimentDetail experimentId={exp.id} onDeleted={() => {}} />));
+      await screen.findByRole("heading", { level: 2, name: exp.name });
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
+    };
+
+    const tableOf = async (title: string) => {
+      const heading = await screen.findByRole("heading", { level: 3, name: title });
+      const card = heading.closest("section > div") as HTMLElement;
+      fireEvent.click(within(card).getByRole("button", { name: "View as table" }));
+      return within(within(card).getByRole("region", { name: `${title}, data` })).getByRole(
+        "table",
+      );
+    };
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("draws the sample's recorded figures per phase in the mock build, never a Grafana panel", async () => {
+      env.isMock = true;
+      vi.stubEnv("VITE_GRAFANA_URL", "http://grafana.test");
+      for (const p of SAMPLE.phases) engine.recorded.add(p.id);
+      await openTab(SAMPLE);
+      expect(
+        await screen.findByRole("img", { name: "Latency: p95, p50, 0s to 360s" }),
+      ).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 3, name: "Request rate" })).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 3, name: "Error rate" })).toBeTruthy();
+      expect(screen.getByText("ms · per phase · recorded on 2026-08-25")).toBeTruthy();
+
+      const latency = await tableOf("Latency");
+      for (const v of ["10.5", "364.9", "8.4", "7.0", "76.0", "5.8"]) {
+        expect(within(latency).getByText(v)).toBeTruthy();
+      }
+      expect(within(latency).queryByText("365")).toBeNull();
+      const rate = await tableOf("Request rate");
+      expect(within(rate).getAllByText("6.8")).toHaveLength(2);
+      expect(within(rate).getByText("7.2")).toBeTruthy();
+      const errors = await tableOf("Error rate");
+      expect(within(errors).getAllByText("0.00")).toHaveLength(3);
+      expect(within(errors).getByRole("columnheader", { name: "errors (%)" })).toBeTruthy();
+
+      expect(screen.queryByText("Simulated")).toBeNull();
+      expect(screen.queryByText(/No panel configured/)).toBeNull();
+      expect(document.body.textContent).not.toMatch(/grafana/i);
+    });
+
+    it("labels generated or mixed phases as simulated, never recorded", async () => {
+      env.isMock = true;
+      await openTab(SAMPLE);
+      await screen.findByRole("img", { name: /^Latency/ });
+      expect(screen.getAllByText("Simulated")).toHaveLength(3);
+      expect(screen.queryByText(/recorded on/)).toBeNull();
+    });
+
+    it("labels a mix of recorded and generated phases as simulated", async () => {
+      env.isMock = true;
+      engine.recorded.add(SAMPLE.phases[0]?.id ?? "");
+      engine.recorded.add(SAMPLE.phases[1]?.id ?? "");
+      await openTab(SAMPLE);
+      await screen.findByRole("img", { name: /^Latency/ });
+      expect(screen.getAllByText("Simulated")).toHaveLength(3);
+      expect(screen.queryByText(/recorded on/)).toBeNull();
+    });
+
+    it("says no phase has finished yet before the first one ends", async () => {
+      env.isMock = true;
+      await openTab(PENDING);
+      expect(await screen.findByText("No completed phases yet")).toBeTruthy();
+      expect(screen.getByText("Charts appear as each phase finishes.")).toBeTruthy();
+      expect(screen.queryByRole("img", { name: /^Latency/ })).toBeNull();
+    });
+
+    it("keeps Grafana panels in operator builds with VITE_GRAFANA_URL", async () => {
+      vi.stubEnv("VITE_GRAFANA_URL", "http://grafana.test");
+      await openTab(SAMPLE);
+      for (const title of ["Requests / sec", "p99 latency", "Error rate", "Cache-box hit rate"]) {
+        const link = await screen.findByRole("link", { name: `Open "${title}" in Grafana` });
+        expect(link.getAttribute("href")).toMatch(/^http:\/\/grafana\.test\/d\//);
+      }
+      expect(screen.queryByRole("img", { name: /^Latency/ })).toBeNull();
+    });
+
+    it("draws the charts in operator builds without Grafana", async () => {
+      vi.stubEnv("VITE_GRAFANA_URL", "");
+      await openTab(SAMPLE);
+      expect(await screen.findByRole("img", { name: /^Latency/ })).toBeTruthy();
+      expect(screen.getByText("ms · per phase")).toBeTruthy();
+      expect(screen.queryByText("Simulated")).toBeNull();
+      expect(document.body.textContent).not.toMatch(/grafana/i);
+    });
+
+    it("marks the one measured phase of a run that has finished only its first", async () => {
+      env.isMock = true;
+      const oneDone: Experiment = {
+        ...SAMPLE,
+        status: "running",
+        phases: SAMPLE.phases.map((p, i) => (i === 0 ? p : { ...p, status: "pending" })),
+      };
+      const { container } = await (async () => {
+        await openTab(oneDone);
+        return { container: document.body };
+      })();
+      await screen.findByRole("img", { name: /^Latency/ });
+      const latency = screen.getByRole("img", { name: /^Latency/ });
+      expect(latency.querySelectorAll("[data-part='sample']")).toHaveLength(2);
+      expect(container.querySelectorAll("[data-part='sample']")).toHaveLength(4);
+      expect(screen.getAllByText("Simulated")).toHaveLength(3);
+    });
+
+    it("shows the charts loading, not 'No completed phases yet', while results load", async () => {
+      env.isMock = true;
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue(SAMPLE);
+      vi.mocked(experimentsApi.getPhaseResults).mockImplementation(() => new Promise(() => {}));
+      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
+      const section = await screen.findByRole("region", { name: "Observability" });
+      expect(section.getAttribute("aria-busy")).toBe("true");
+      expect(within(section).getByRole("heading", { level: 3, name: "Latency" })).toBeTruthy();
+      expect(screen.queryByText("No completed phases yet")).toBeNull();
+    });
+
+    it("says the results could not load when every fetch fails", async () => {
+      vi.stubEnv("VITE_GRAFANA_URL", "");
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue(SAMPLE);
+      vi.mocked(experimentsApi.getPhaseResults).mockRejectedValue(new Error("network down"));
+      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
+      const section = await screen.findByRole("region", { name: "Observability" });
+      expect(await within(section).findByText("Couldn't load phase results")).toBeTruthy();
+      expect(within(section).getByRole("alert")).toBeTruthy();
+      expect(screen.queryByText("No completed phases yet")).toBeNull();
+    });
+
+    it("draws the other phases and says which failed when one fetch fails", async () => {
+      vi.stubEnv("VITE_GRAFANA_URL", "");
+      const failing = SAMPLE.phases[1]?.id;
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue(SAMPLE);
+      vi.mocked(experimentsApi.getPhaseResults).mockImplementation(async (_e, id) => {
+        if (id === failing) throw new Error("network down");
+        return recordedResults(id);
+      });
+      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
+      const section = await screen.findByRole("region", { name: "Observability" });
+      const alert = await within(section).findByRole("alert");
+      expect(alert.textContent).toBe(
+        "Couldn't load results for 1 phase; the charts show the others.",
+      );
+      const latency = within(section).getByRole("img", { name: /^Latency/ });
+      expect(latency.querySelectorAll("[data-part='sample']")).toHaveLength(4);
+    });
+
+    it("says no phase was measured when finished phases have no results", async () => {
+      vi.stubEnv("VITE_GRAFANA_URL", "");
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue(SAMPLE);
+      vi.mocked(experimentsApi.getPhaseResults).mockResolvedValue({
+        workflow_results: [],
+        service_latency: [],
+        service_cache: [],
+      });
+      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
+      const section = await screen.findByRole("region", { name: "Observability" });
+      expect(await within(section).findByText("No measured phases yet")).toBeTruthy();
+      expect(
+        within(section).getByText(
+          "The finished phases have no results: no load ran, or nothing was kept.",
+        ),
+      ).toBeTruthy();
+      expect(within(section).queryByRole("img", { name: /^Latency/ })).toBeNull();
+      expect(screen.queryByText("No completed phases yet")).toBeNull();
+    });
+
+    it("keeps a chart's size with a note when no phase reported its metric", async () => {
+      vi.stubEnv("VITE_GRAFANA_URL", "");
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue(SAMPLE);
+      // No request was counted, so the error rate is undefined while latency is known.
+      vi.mocked(experimentsApi.getPhaseResults).mockImplementation(async (_e, id) => {
+        const r = recordedResults(id);
+        return {
+          ...r,
+          workflow_results: r.workflow_results.map((w) => ({
+            ...w,
+            request_count: 0,
+            error_count: 0,
+          })),
+        };
+      });
+      render(wrap(<ExperimentDetail experimentId={SAMPLE.id} onDeleted={() => {}} />));
+      await screen.findByRole("heading", { level: 2, name: SAMPLE.name });
+      fireEvent.mouseDown(screen.getByRole("tab", { name: "Observability" }), { button: 0 });
+      const section = await screen.findByRole("region", { name: "Observability" });
+      const latency = await within(section).findByRole("img", { name: /^Latency/ });
+      expect(latency.querySelectorAll("[data-part='sample']")).toHaveLength(6);
+      const errorCard = within(section)
+        .getByRole("heading", { level: 3, name: "Error rate" })
+        .closest("section > div") as HTMLElement;
+      expect(within(errorCard).getByText("No measured value")).toBeTruthy();
+      expect(within(errorCard).getByText("No finished phase reported this.")).toBeTruthy();
+      expect(within(errorCard).queryByRole("img")).toBeNull();
+    });
   });
 });

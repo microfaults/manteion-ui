@@ -65,6 +65,7 @@ Mock mode (`src/lib/api/mock-experiments.ts`, `mock-fixtures.ts`, the mock branc
 - Start and resume are instant in the mock. The real backend blocks up to `MANTEION_CONVERGE_TIMEOUT` (30 s), can answer an experiment start with 202 while its first phase has already failed, and answers resume or phase start with `504 not_converged`.
 - A phase the mock engine drives lasts a fixed 8 s (`MOCK_PHASE_STEP_MS`) while its results claim `rps × duration_sec` requests; such phases carry an `accelerated` tag. Fixture phases never tick.
 - Result numbers are generated, with one exception: the sample experiment (`exp-sample-catalog-latency`) replays the figures recorded on the real testbed (`SAMPLE_RECORDED_RESULTS`), and only while its phases, rules and workflows are unmodified, `rule-014` is enabled and the phase ran to its natural end. The `synthetic` and `recorded` labels come from `phaseProvenance`, which reads what the engine actually stored. Never label a generated number as measured.
+- The sample's recorded figures are per-phase summaries (request count, error rate, p50, p95, p99); no per-interval series was recorded. The run's Observability charts therefore plot one value per phase and must never synthesize samples.
 - The mock answers validation failures with 400 where the backend uses 422, and it accepts `persist_cache` plus frozen services in one phase (real: 422).
 - Mock instance timestamps are ages stamped on every read, and an instance's `active_rule_ids` are derived from the mock rule store, which the mock kill switch really changes.
 

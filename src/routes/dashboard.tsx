@@ -1,7 +1,8 @@
 import { PageHeader } from "@/components/layout/topbar";
-import { ObservabilityCard } from "@/components/observability-card";
+import { GrafanaButton } from "@/components/observability/grafana-button";
 import { MetricRangeSelector } from "@/components/observability/metric-range-selector";
 import { PrometheusErrorBanner } from "@/components/observability/prometheus-error-banner";
+import { SparklineTile } from "@/components/sparkline-tile";
 import { StatCard } from "@/components/stat-card";
 import { StatusDot } from "@/components/status-dot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,8 +16,10 @@ import {
 } from "@/components/ui/table";
 import { experimentsApi, faultsApi, rulesApi, servicesApi } from "@/lib/api";
 import { ApiError } from "@/lib/api/client";
+import { IS_MOCK } from "@/lib/env";
+import { ENV_NAME } from "@/lib/environment";
 import { bucketFaultRules, faultBucketsLabel } from "@/lib/fault-categorize";
-import { grafanaDashboardUrl } from "@/lib/grafana";
+import { type GrafanaMetric, grafanaBaseUrl, grafanaDashboardUrl } from "@/lib/grafana";
 import {
   type TimeSeriesPoint,
   fetchDashboardPrometheusBundle,
@@ -25,7 +28,7 @@ import {
 import { specLookup } from "@/lib/rule-target";
 import { type ServiceHealth, summarizeServiceHealth } from "@/lib/service-health";
 import { buildServicesPanelRows, formatVersion } from "@/lib/service-panel";
-import { formatDurationMs, formatFinite, formatRelative } from "@/lib/utils";
+import { formatDurationMs, formatLatencyMs, formatPercent, formatRelative } from "@/lib/utils";
 import { ACTIVE_PHASE_STATUSES, type ExperimentStatus, TERMINAL_PHASE_STATUSES } from "@/types/api";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -101,7 +104,7 @@ function DashboardPage() {
     runningExps.length > 0 ? runningExps.map((e) => e.name).join(" · ") : "none running";
   const nextQueued = plannedExps[0]?.name;
 
-  const grafanaBase = import.meta.env.VITE_GRAFANA_URL as string | undefined;
+  const grafanaBase = grafanaBaseUrl();
 
   const servicesPanel = useMemo(
     () =>
@@ -125,6 +128,7 @@ function DashboardPage() {
   );
 
   const rangeLabel = `last ${chartRangeMin}m`;
+  const bundle = dashboardMetrics.data;
 
   return (
     <>
@@ -138,6 +142,7 @@ function DashboardPage() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <StatCard
             label="Failing services"
+            simulated={IS_MOCK}
             value={serviceHealth.failing}
             footer={serviceHealthFooter(
               instances.isLoading,
@@ -148,16 +153,19 @@ function DashboardPage() {
           />
           <StatCard
             label="Active experiments"
+            simulated={IS_MOCK}
             value={activeExperiments}
             footer={experiments.data ? runningNames : "—"}
           />
           <StatCard
             label="Experiments queued"
+            simulated={IS_MOCK}
             value={queuedExperiments}
             footer={nextQueued ? `next: ${nextQueued}` : "—"}
           />
           <StatCard
             label="Active faults"
+            simulated={IS_MOCK}
             value={activeFaults}
             footer={faultBucketsLabel(faultBuckets)}
           />
@@ -166,22 +174,24 @@ function DashboardPage() {
         <section className="mt-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-xl font-semibold">Live observability</h2>
-              <p className="text-sm text-muted-foreground">
-                Grafana panels: online-boutique namespace
+              <h2 className="text-heading">{IS_MOCK ? "Observability" : "Live observability"}</h2>
+              <p className="text-small text-muted-foreground">
+                {IS_MOCK ? `${ENV_NAME} namespace` : `Prometheus · ${ENV_NAME} namespace`}
               </p>
             </div>
             <MetricRangeSelector
               value={chartRangeMin === 60 ? "1h" : `${chartRangeMin}m`}
+              options={RANGE_OPTIONS}
               live={chartsLive}
+              showLive={!IS_MOCK}
               onChange={(token) => {
                 setChartRangeMin(RANGE_MIN_BY_TOKEN[token] ?? 30);
                 setChartsLive(false);
               }}
-              onLive={() => setChartsLive(true)}
+              onLive={() => setChartsLive((v) => !v)}
             />
           </div>
-          {dashboardMetrics.isError ? (
+          {!IS_MOCK && dashboardMetrics.isError ? (
             <div className="mt-3">
               <PrometheusErrorBanner
                 message={`Prometheus unreachable or query failed: ${prometheusErrorMessage(
@@ -192,44 +202,67 @@ function DashboardPage() {
             </div>
           ) : null}
           <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <ObservabilityCard
-              title="Requests / sec"
-              subtitle={`platform total · ${rangeLabel}`}
-              value={formatPlatformRps(dashboardMetrics.data?.requestRate)}
-              trend={dashboardMetrics.data?.requestRateRange}
-              color="blue"
-              grafanaUrl={grafanaDashboardUrl(grafanaBase, "requests-sec")}
-            />
-            <ObservabilityCard
-              title="p99 latency"
-              subtitle={`checkout workflow · ${rangeLabel}`}
-              value={formatFinite(dashboardMetrics.data?.p99Latency, (v) => `${Math.round(v)} ms`)}
-              trend={dashboardMetrics.data?.p99LatencyRange}
-              color="red"
-              grafanaUrl={grafanaDashboardUrl(grafanaBase, "p99-latency")}
-            />
-            <ObservabilityCard
-              title="Error rate"
-              subtitle={`OTel span errors + HTTP 4xx/5xx · ${rangeLabel}`}
-              value={formatFinite(dashboardMetrics.data?.errorRate, (v) => `${v.toFixed(2)}%`)}
-              valueHint={trendQualifier(dashboardMetrics.data?.errorRateRange, "stable", "spiky")}
-              trend={dashboardMetrics.data?.errorRateRange}
-              trendClassName="bg-muted-foreground"
-              grafanaUrl={grafanaDashboardUrl(grafanaBase, "error-rate")}
-            />
-            <ObservabilityCard
-              title="Cache-box hit rate"
-              subtitle={`cache-box replay · all services · ${rangeLabel}`}
-              value={formatFinite(dashboardMetrics.data?.cacheHitRate, (v) => `${v.toFixed(1)}%`)}
-              valueHint={trendQualifier(
-                dashboardMetrics.data?.cacheHitRateRange,
-                "active",
-                "variable",
-              )}
-              trend={dashboardMetrics.data?.cacheHitRateRange}
-              color="blue"
-              grafanaUrl={grafanaDashboardUrl(grafanaBase, "cache-hit-rate")}
-            />
+            {(
+              [
+                {
+                  label: "Request rate",
+                  metric: "requests-sec",
+                  value: bundle?.requestRate,
+                  range: bundle?.requestRateRange,
+                  render: (v: number) => ({ value: formatPlatformRate(v), unit: "req/s" }),
+                  series: 1,
+                  footer: `platform total · ${rangeLabel}`,
+                },
+                {
+                  label: "p99 latency",
+                  metric: "p99-latency",
+                  value: bundle?.p99Latency,
+                  range: bundle?.p99LatencyRange,
+                  render: (v: number) => formatLatencyMs(v),
+                  series: 2,
+                  footer: `checkout workflow · ${rangeLabel}`,
+                },
+                {
+                  label: "Error rate",
+                  metric: "error-rate",
+                  value: bundle?.errorRate,
+                  range: bundle?.errorRateRange,
+                  render: (v: number) => ({ value: formatPercent(v) }),
+                  series: 4,
+                  footer: `OTel span errors + HTTP 4xx/5xx · ${rangeLabel}`,
+                },
+                {
+                  label: "Cache-box hit rate",
+                  metric: "cache-hit-rate",
+                  value: bundle?.cacheHitRate,
+                  range: bundle?.cacheHitRateRange,
+                  render: (v: number) => ({ value: formatPercent(v) }),
+                  series: 1,
+                  footer: `cache-box replay · all services · ${rangeLabel}`,
+                },
+              ] as const satisfies readonly TileSpec[]
+            ).map((t) => {
+              const has = t.value != null && Number.isFinite(t.value);
+              const shown: { value: string; unit?: string } | undefined = has
+                ? t.render(t.value as number)
+                : undefined;
+              const href = grafanaBase ? grafanaDashboardUrl(grafanaBase, t.metric) : undefined;
+              return (
+                <SparklineTile
+                  key={t.metric}
+                  label={t.label}
+                  value={shown?.value}
+                  unit={shown?.unit}
+                  data={trendValues(t.range)}
+                  series={t.series}
+                  footer={t.footer}
+                  loading={dashboardMetrics.isPending}
+                  empty={!dashboardMetrics.isPending && !has}
+                  simulated={IS_MOCK}
+                  action={href ? <GrafanaButton href={href} /> : null}
+                />
+              );
+            })}
           </div>
         </section>
 
@@ -394,6 +427,23 @@ function DashboardPage() {
   );
 }
 
+/** The ranges the metrics bundle has queries for (no 6h). */
+const RANGE_OPTIONS = ["5m", "15m", "30m", "1h"] as const;
+
+interface TileSpec {
+  label: string;
+  metric: GrafanaMetric;
+  value: number | undefined;
+  range: TimeSeriesPoint[] | undefined;
+  render: (v: number) => { value: string; unit?: string };
+  series: 1 | 2 | 4;
+  footer: string;
+}
+
+function trendValues(range: TimeSeriesPoint[] | undefined): number[] {
+  return (range ?? []).map((p) => p.value);
+}
+
 /** Range tokens rendered by MetricRangeSelector → minutes for the metrics bundle. */
 const RANGE_MIN_BY_TOKEN: Record<string, 5 | 15 | 30 | 60> = {
   "5m": 5,
@@ -446,12 +496,12 @@ function experimentsLoadErrorMessage(err: unknown): string {
   return "Could not load experiments from manteion.";
 }
 
-/** Span-metric totals are often under 10 for manual browsing; avoid rounding away signal. */
-function formatPlatformRps(r: number | undefined): string {
-  const x = r ?? 0;
-  if (!Number.isFinite(x) || x <= 0) return "0 RPS";
-  if (x < 10) return `${x.toFixed(1)} RPS`;
-  return `${Math.round(x)} RPS`;
+/** Span-metric totals are often under 10 for manual browsing; avoid rounding
+ *  away signal. The unit (req/s) is printed beside the value. */
+function formatPlatformRate(r: number): string {
+  if (r <= 0) return "0";
+  if (r < 10) return r.toFixed(1);
+  return String(Math.round(r));
 }
 
 function prometheusErrorMessage(err: unknown): string {
@@ -462,18 +512,4 @@ function prometheusErrorMessage(err: unknown): string {
   if (err instanceof Error && err.name === "AbortError") return "query was cancelled";
   if (err instanceof Error) return err.message;
   return String(err);
-}
-
-function trendQualifier(
-  trend: TimeSeriesPoint[] | undefined,
-  flatWord: string,
-  varyWord: string,
-): string | undefined {
-  if (!trend?.length || trend.length < 2) return flatWord;
-  const vals = trend.map((p) => p.value);
-  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-  if (mean === 0) return flatWord;
-  const variance = vals.reduce((acc, v) => acc + (v - mean) ** 2, 0) / vals.length;
-  const cv = Math.sqrt(variance) / Math.abs(mean);
-  return cv < 0.2 ? flatWord : varyWord;
 }
