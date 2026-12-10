@@ -1,228 +1,225 @@
 # manteion-ui
 
-Operator console for the **faults-lab** platform. A React admin that talks only
-to `manteion-go` (which in turn proxies a narrow slice of `zeus-go`). Every
-screen corresponds to a step in the experiment loop defined in
-[`docs/design/ui-design.md`](./docs/design/ui-design.md) — configure rules,
-launch experiments, inspect phase-by-phase latency, read the verdict.
+Operator console for faults-lab, a fault-injection testbed for microservices.
+It is a single-page React app that calls `manteion-go`'s `/api/v1` and, for
+the dashboard tiles, queries Prometheus from the browser. An operator uses it
+to define match rules and faults, pick load workflows and datasets, launch
+experiments, and read latency and error results phase by phase.
 
-## Quickstart
+A second build of the same code runs with no backend at all, on fixtures. That
+build is the public demo at <https://manteion.pages.dev>.
+
+## Where it sits
+
+faults-lab is five repositories:
+
+- `atropos-go`: Go SDK embedded in each service (fault injection, cache-box
+  record and replay, OpenTelemetry).
+- `manteion-go`: the control plane. It stores rules and experiments and runs
+  experiment phases.
+- `zeus-go`: the load generator, started and stopped by manteion.
+- `service-beds`: the measured system, a Go port of Google's Online Boutique
+  with atropos embedded.
+- `manteion-ui`: this repository.
+
+The console's API calls all go to manteion, including the dataset and load-run
+views, which use manteion's `/api/v1/zeus/*` routes. The one exception is
+Prometheus: `src/lib/prometheus.ts` fetches it directly, with no manteion
+route in between.
+
+## Two builds
+
+`VITE_USE_MOCK` is read at build time and decides which app you get.
+
+The operator build (`pnpm build`, mock unset or `false`) talks to a real
+manteion. `/` redirects to `/dashboard`.
+
+The mock build (`pnpm build:demo`, which loads `.env.demo`) serves every API
+module and the dashboard's Prometheus queries from in-browser fixtures. `/` is
+a landing page, and the console carries a "Simulated data" bar. Mock state
+lives in module memory, so a page reload resets it.
+
+The numbers in the mock build are generated in the browser, with one
+exception. The sample experiment (`exp-sample-catalog-latency`) replays
+figures recorded on the real testbed, stored verbatim as
+`SAMPLE_RECORDED_RESULTS` in `src/lib/api/mock-fixtures.ts`. It does so only
+for a sample phase that is unmodified and runs to its natural end; edit the
+sample or stop a phase early and its results are generated like any other.
+The UI labels each result `recorded` or `synthetic` from what the mock engine
+actually stored. A phase the mock engine drives lasts a fixed 8 seconds
+whatever duration it was configured with, and is tagged as accelerated.
+
+The demo build is deployed to Cloudflare Pages from the `mock-mode` branch.
+
+## Running it
+
+pnpm is the only package manager; `package.json` pins `pnpm@10.33.0` through
+`packageManager`. There is no `engines` field. The CI workflow installs
+Node 24.
 
 ```sh
-# from the repo root
-cd manteion-ui
-corepack enable pnpm       # one-time, on systems without pnpm
+corepack enable pnpm        # once, on systems without pnpm
 pnpm install
-cp .env.example .env.local # defaults expect manteion-go on localhost:9090
-pnpm dev                   # http://localhost:5173
 ```
 
-In another terminal, with kubectl pointed at the cluster that runs
-manteion-go, forward its service to `localhost:9090`:
+To look around without a backend:
+
+```sh
+pnpm dev --mode demo        # mock build on http://localhost:5173
+```
+
+To run against manteion:
+
+```sh
+cp .env.example .env.local  # defaults expect manteion on localhost:9090
+pnpm dev                    # http://localhost:5173, or $PORT if set
+```
+
+The dev server proxies `/api` to `http://localhost:9090` and
+`/prometheus/api` to `127.0.0.1:9091`. With kubectl pointed at a cluster that
+runs manteion and Prometheus, forward both in other terminals:
 
 ```sh
 kubectl port-forward svc/manteion 9090:8080
+kubectl port-forward svc/prometheus 9091:9090
 ```
 
-Run the full build + tests:
+If manteion is unreachable, the dashboard says it could not reach manteion
+and tells you to check `VITE_MANTEION_URL` and that manteion-go is running.
 
-```sh
-pnpm typecheck
-pnpm test
-pnpm build
-```
+## Scripts
 
-## Environment variables
+| Command | What it runs |
+|---|---|
+| `pnpm dev` | Vite dev server |
+| `pnpm lint` | `biome check src` |
+| `pnpm format` | `biome format --write src` |
+| `pnpm typecheck` | `tsr generate && tsc -b --noEmit` |
+| `pnpm test` | `vitest run` (`pnpm test:watch` for watch mode) |
+| `pnpm build` | `tsr generate && tsc -b && vite build`, the operator build |
+| `pnpm build:demo` | the same with `--mode demo`, the mock build |
+| `pnpm preview` | `vite preview` of whatever is in `dist/` |
 
-Configuration lives in a `.env.local` file (gitignored). Copy the example
-and adjust values to match your local setup:
+`src/routeTree.gen.ts` is generated by `tsr generate` and gitignored. Run
+`pnpm typecheck` or `pnpm build` after adding or renaming a route file.
 
-```sh
-cp .env.example .env.local  # then adjust URLs
-```
+Vitest pins `VITE_USE_MOCK=false`, so the suite exercises the real fetch path
+whatever `.env.local` says.
 
-All variables are prefixed `VITE_` so Vite exposes them to the browser at
-build time via `import.meta.env`. **Do not put secrets here** — everything
-is baked into the client bundle.
+## Configuration
 
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `VITE_MANTEION_URL` | yes | `http://localhost:5173` | Base URL the client sends API calls to. The default routes through the Vite dev proxy (`/api/*` → `http://localhost:9090`), where the manteion port-forward listens. Override only if you're hitting manteion directly (e.g. a deployed environment). |
-| `VITE_DEFAULT_ENV` | no | `online-boutique` | Active kustomize overlay / environment name. Sent as the `X-Faults-Lab-Environment` header on every request and shown in the sidebar. Change this when targeting a different demo app deployment. |
-| `VITE_GRAFANA_URL` | no | — | Base URL of Grafana (no trailing slash). Dashboard cards link to `/d/atropos-overview?...`. For an in-cluster Grafana, run `kubectl port-forward svc/grafana 3001:3000`, then set `VITE_GRAFANA_URL=http://localhost:3001`. Leave unset to hide the Grafana links. |
-| `VITE_PROMETHEUS_URL` | no | `http://localhost:5173/prometheus` | Prometheus HTTP API base URL. Dashboard observability cards query this for live RPS, p99, error rate, and cache-hit metrics. The default routes through the Vite proxy at `/prometheus/api/v1/*` → `127.0.0.1:9091` (avoids CORS). Run `kubectl port-forward svc/prometheus 9091:9090` alongside the manteion port-forward. |
+All variables are prefixed `VITE_` and are baked into the client bundle at
+build time. Do not put secrets in them. For local work they go in `.env.local`
+(gitignored); `.env.example` is the template, and `.env.demo` (committed)
+holds the two values the mock build needs.
 
-### Per-environment overrides
+| Variable | Default in code | Purpose |
+|---|---|---|
+| `VITE_USE_MOCK` | unset | `true` selects the mock build. |
+| `VITE_MANTEION_URL` | empty (same origin) | Base URL for API calls. `.env.example` sets `http://localhost:5173` so requests go through the dev proxy. Set a full URL only when calling manteion directly. |
+| `VITE_PROMETHEUS_URL` | `http://localhost:9091` | Prometheus HTTP API base for the dashboard tiles (request rate, p99, error rate, cache-hit rate). `.env.example` sets `http://localhost:5173/prometheus`, which goes through the dev proxy and avoids CORS. |
+| `VITE_DEFAULT_ENV` | `online-boutique` | Environment name. Sent as the `X-Faults-Lab-Environment` header on every API request and shown in the sidebar. |
+| `VITE_GRAFANA_URL` | unset | Grafana base URL. When set, the dashboard and the experiment page link to `/d/atropos-overview`. Unset hides the links. For an in-cluster Grafana, `.env.example` suggests `kubectl port-forward svc/grafana 3001:3000` and `http://localhost:3001`. |
+| `VITE_GRAFANA_EMBED` | unset | `true` embeds Grafana panels in iframes on the experiment page. It needs `allow_embedding = true` on the Grafana side; without that Grafana refuses the frame. |
+| `VITE_OPERATOR` | unset | Default "Created by" value in the new-experiment wizard. |
 
-Vite loads env files in order of specificity
-(`.env` → `.env.local` → `.env.development` → `.env.development.local`).
-For a staging build, create `.env.staging.local` and run:
+## Continuous integration
 
-```sh
-pnpm vite build --mode staging
-```
-
-### Connecting to manteion-go
-
-manteion-go runs in Kubernetes as the ClusterIP service
-`svc/manteion:8080`. With kubectl pointed at that cluster, forward it to
-your laptop:
-
-```sh
-kubectl port-forward svc/manteion 9090:8080
-```
-
-Ctrl-C stops the forward. Then in another terminal:
-
-```sh
-pnpm dev   # http://localhost:5173 — defaults proxy /api/* to localhost:9090
-```
-
-If manteion-go is unreachable, the dashboard shows
-"Could not reach manteion — is VITE_MANTEION_URL correct?".
+`.github/workflows/ci.yml` runs on [Blacksmith](https://www.blacksmith.sh) runners for every pull
+request and every push to `mock-mode`, `develop` or `main`. `check` runs lint, typecheck and the
+tests; `build` runs `pnpm build` and then `pnpm build:demo` and uploads the demo `dist/`. On a push
+to `mock-mode`, `deploy` publishes that artifact to the Cloudflare Pages project `manteion`, and
+only while the repository variable `DEPLOY_ENABLED` is `true`. The deploy needs the secrets
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, as repository secrets or in the GitHub
+environment `demo` the job runs in.
 
 ## Stack
 
-| Concern | Pick |
+| Concern | Choice |
 |---|---|
-| Build | Vite 5 + `@vitejs/plugin-react-swc` |
-| Framework | React 19 + TypeScript (strict) |
-| Styling | Tailwind CSS + CSS variables (tokens from `docs/design/ui-design.md §5`) |
-| Components | shadcn/ui (copy-in under `src/components/ui/`) |
-| Routing | TanStack Router (file-based, type-safe) |
+| Build | Vite 8 with `@vitejs/plugin-react-swc` |
+| Framework | React 19, TypeScript in strict mode |
+| Styling | Tailwind CSS 3 with CSS variables in `src/globals.css` |
+| Components | shadcn/ui, copied in under `src/components/ui/` |
+| Routing | TanStack Router, file-based |
 | Server state | TanStack Query |
-| Forms | Controlled React state, validated before submit |
-| Rules builder | Custom AND/OR/NOT tree + OPA-rego compile/parse under `src/lib/rego/` |
-| Lint / format | Biome |
-| Test | Vitest + jsdom + Testing Library |
+| API boundary | Zod schemas in `src/types/api.ts`, hand-written |
+| Lint and format | Biome |
+| Tests | Vitest with jsdom and Testing Library |
 
-The Figma source of truth is `MicroService Fault Testing Kit (Copy)`
-(`fileKey=S7q0O6YXDJ3MbcRqQdLr03`). Tokens and shadcn primitives map 1:1
-between code and design.
-
-## Directory layout
+## Layout
 
 ```
 manteion-ui/
 ├── docs/
-│   ├── README.md            ← index for the rest of this tree
-│   ├── design/              ← ui-design.md, figma-changes.md
-│   ├── api/                 ← api-needed.md (endpoints the UI expects)
-│   ├── ops/                 ← runbooks for the retired VM environment, kept as history
-│   └── archive/             ← shipped review/fix plans, kept for history
+│   ├── README.md            index for this tree
+│   ├── design/              ui-design.md, figma-changes.md
+│   ├── api/                 api-needed.md, the endpoints the UI expects
+│   ├── ops/                 runbooks for a retired VM environment, kept as history
+│   └── archive/             shipped review and fix plans
+├── manteion-design/         design tokens and component contracts
+├── public/                  favicon, _headers for the static host
 ├── src/
-│   ├── main.tsx · router.tsx · globals.css
-│   ├── routes/              ← TanStack Router file routes
+│   ├── main.tsx, globals.css
+│   ├── routes/              TanStack Router file routes
 │   ├── components/
-│   │   ├── ui/              ← shadcn primitives
-│   │   ├── layout/          ← sidebar, topbar, shell
-│   │   ├── rule-builder/    ← Match criteria builder (AND/OR/NOT) + Rego tab
-│   │   ├── phase-pill.tsx · phase-hover-card.tsx · stat-card.tsx · …
-│   │   └── not-wired-yet.tsx
+│   │   ├── ui/              shadcn primitives
+│   │   ├── layout/          shell, sidebar, topbar, simulated-data bar
+│   │   ├── landing/         landing page of the mock build
+│   │   ├── rule-builder/    match builder and Rego tab
+│   │   └── experiments/, phases/, rules/, services/, fault-editor/, observability/
 │   ├── lib/
-│   │   ├── api/             ← typed fetch wrappers (Zod-validated)
-│   │   ├── rego/            ← AST · compile · parse (+ vitest round-trip)
-│   │   └── utils.ts
-│   └── types/api.ts         ← Zod schemas (hand-written until OpenAPI ships)
-└── tailwind.config.ts · vite.config.ts · tsconfig*.json · biome.json · components.json
+│   │   ├── api/             client.ts, one module per resource, mock engine and fixtures
+│   │   ├── rego/            AST, compile, parse
+│   │   ├── prometheus.ts    browser-side Prometheus client
+│   │   └── env.ts           IS_MOCK
+│   ├── config/              match-fields.json
+│   └── types/api.ts         Zod schemas
+└── .env.example, .env.demo, vite.config.ts, tailwind.config.ts, biome.json, components.json
 ```
 
-## Mock demo
+The sidebar maps to the routes: Dashboard and Services under Observe; Rules,
+Faults, Workflows and Datasets under Configure; Experiments and Phases under
+Run; and Environments under Settings. `/runs` only redirects to `/phases`.
 
-The public demo is the console built in mock mode: every API call and the
-dashboard's Prometheus queries are served from in-browser fixtures, so it
-needs no backend and the data it shows is simulated. `.env.demo` (committed,
-no secrets) sets `VITE_USE_MOCK=true` and `VITE_DEFAULT_ENV=online-boutique`.
+## The rule builder
 
-```sh
-pnpm dev --mode demo   # run the demo locally on http://localhost:5173
-pnpm build:demo        # static build of the demo into dist/
-```
+`src/components/rule-builder/` holds a two-tab editor for a rule's match
+criteria.
 
-`pnpm build` is unchanged and still produces the operator build.
+- Builder: nested AND / OR / NOT groups of leaf conditions (`field op value`).
+  The field catalog is in `fields.ts`.
+- Rego: a raw Rego editor. Pasted Rego is parsed back into the builder grammar
+  where possible. Anything outside the supported subset is marked custom, and
+  the builder goes read-only until the custom Rego is cleared.
 
-The demo is live at <https://manteion.pages.dev>.
-
-Deploys run from GitHub Actions (`.github/workflows/ci.yml`). Every push to
-`mock-mode`, `develop` or `main`, and every pull request, runs lint,
-typecheck, tests and `pnpm build:demo`. A push to `mock-mode` then deploys
-`dist/` to the Cloudflare Pages project `manteion`
-(`wrangler pages deploy dist --project-name=manteion --branch=mock-mode`).
-`public/_headers` sets caching and security headers on Pages, and since the
-build has no `404.html`, Pages serves `index.html` for deep links.
-
-The deploy job stays off until the owner, once:
-
-1. creates the Pages project:
-   `wrangler pages project create manteion --production-branch mock-mode`;
-2. adds the repository secrets `CLOUDFLARE_API_TOKEN` (a token with
-   Cloudflare Pages edit permission) and `CLOUDFLARE_ACCOUNT_ID`;
-3. sets the repository variable `DEPLOY_ENABLED` to `true`.
-
-The job runs in the GitHub environment `demo`, which can hold the secrets
-instead of the repository.
-
-#### CI configuration
-
-GitHub Actions is the only CI that needs configuration. These are all the
-names it reads (Settings → Secrets and variables → Actions):
-
-| Kind | Name | Used for |
-|---|---|---|
-| Secret | `CLOUDFLARE_API_TOKEN` | Pages deploy; a token limited to Cloudflare Pages edit |
-| Secret | `CLOUDFLARE_ACCOUNT_ID` | Pages deploy |
-| Variable | `DEPLOY_ENABLED` | `true` turns the deploy job on; must be a repository variable |
-
-`.gitlab-ci.yml` is the legacy pipeline for the old GitLab remote. It needs no
-secrets or variables, and no `GITLAB_*` name is read by any GitHub workflow.
-
-## The OPA-rego rules builder
-
-`src/components/rule-builder/` holds the two-tab editor:
-- **Builder**: nested AND / OR / NOT groups of leaf conditions
-  (`field op value`). Field catalog in `fields.ts`, operators per field.
-- **Rego**: raw rego editor. Pasted rego re-parses into the builder grammar
-  where possible; anything beyond the supported subset is marked "custom"
-  and the builder view goes read-only.
-
-`src/lib/rego/` implements AST ↔ rego round-tripping with a narrow but
-well-tested subset. Run the tests with `pnpm test` — 8 round-trip cases cover
-eq / in / matches / starts_with / numeric / NOT / dotted-key fields.
-
-## Figma ⇄ code parity
-
-- Tokens: `src/globals.css` mirrors the `faults-lab/tokens` variable
-  collection in Figma. Same names, same values.
-- Components: shadcn primitives under `src/components/ui/` correspond to the
-  `Components` page in Figma (Button/\*, Badge/\*, Card, Input, Sidebar item,
-  StatCard, GrafanaPanel). Two project-specific additions — `PhaseHoverCard`
-  (3-variant component set) and `MatchBuilder` — live on the same Components
-  page; the React counterparts are under `src/components/phase-hover-card.tsx`
-  and `src/components/rule-builder/`.
-- The `Rules — v1.1 (opa)` frame in Figma is the authoritative mockup for the
-  redesigned rule editor — a copy of the original `Rules` frame plus three
-  annotation callouts and a live instance of `MatchBuilder`.
+`src/lib/rego/` compiles the builder's tree to Rego and parses it back. The
+supported subset is narrow. Eight round-trip tests cover `eq`, `in`,
+`starts_with` / `ends_with` / `matches`, NOT, dotted-key fields and the
+fallback for unsupported Rego.
 
 ## Conventions
 
-- No Redux. Server state in TanStack Query, route state in the URL.
-- Every API call goes through `src/lib/api/client.ts` (a Zod-validated
-  fetch wrapper). Add new endpoints in `src/lib/api/<resource>.ts` and
-  list them in `docs/api/api-needed.md`.
-- Mono font (`JetBrains Mono`) for every identifier, latency, and rule name;
-  `Inter` for everything else.
-- 8-pt grid, 48-px rows, 24-px card padding. Default shadcn radius (8/6).
+- Server state lives in TanStack Query and route state in the URL. There is no
+  Redux.
+- Every API call goes through `src/lib/api/client.ts`, a fetch wrapper that
+  validates responses with Zod. Add endpoints in `src/lib/api/<resource>.ts`
+  and list them in `docs/api/api-needed.md`.
+- JetBrains Mono is the monospace face and Inter the sans face; both are set
+  in `tailwind.config.ts`.
+- Commits use conventional-commit subjects with a scope, for example
+  `fix(experiments): ...`.
 
-## Related reading
+## Further reading
 
-- [`docs/README.md`](./docs/README.md) — index for the knowledge base.
-- [`docs/design/ui-design.md`](./docs/design/ui-design.md) — design spec,
-  token values, per-screen behaviour.
-- [`docs/api/api-needed.md`](./docs/api/api-needed.md) — endpoint contract
-  for manteion-go.
-- [`docs/design/figma-changes.md`](./docs/design/figma-changes.md) — what
-  shipped to the Figma file this round.
-- [`docs/ops/connecting-to-vm1.md`](./docs/ops/connecting-to-vm1.md) — the
-  runbooks under `docs/ops/` describe the retired VM environment and are kept
-  as history.
-- `../VISION.md` — product north star; what "the experiment loop" means.
+- [`AGENTS.md`](./AGENTS.md): the most detailed description of the repository,
+  including where the mock and the real backend differ.
+- [`docs/README.md`](./docs/README.md): index for the docs tree.
+- [`docs/design/ui-design.md`](./docs/design/ui-design.md): design spec and
+  per-screen behaviour. `AGENTS.md` notes that some of its statements are
+  stale.
+- [`docs/api/api-needed.md`](./docs/api/api-needed.md): the endpoint contract
+  the UI expects. `AGENTS.md` notes that parts of it describe an older
+  backend.
+- [`docs/design/figma-changes.md`](./docs/design/figma-changes.md): handoff
+  notes for the Figma file.
