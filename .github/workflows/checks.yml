@@ -1,0 +1,50 @@
+# The checks themselves, called by ci.yml (arm64), ci-x64.yml (x64, opt-in)
+# and release.yml. Runs on Blacksmith runners; actions are pinned by commit.
+name: Checks
+
+on:
+  workflow_call:
+    inputs:
+      arch:
+        description: arm64 or x64
+        type: string
+        default: arm64
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ${{ inputs.arch == 'x64' && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-4vcpu-ubuntu-2404-arm' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: bash scripts/test-next-version.sh
+
+  # Both builds: the operator console, then the static demo (mock mode).
+  build:
+    runs-on: ${{ inputs.arch == 'x64' && 'blacksmith-4vcpu-ubuntu-2404' || 'blacksmith-4vcpu-ubuntu-2404-arm' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm build:demo
