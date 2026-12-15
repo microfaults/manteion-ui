@@ -1,4 +1,5 @@
 import { LandingPage } from "@/components/landing/landing-page";
+import { DEMO_COPY } from "@/components/layout/demo-copy";
 import { ApiError } from "@/lib/api/client";
 import { startSampleExperiment } from "@/lib/sample-experiment";
 import { Route as RootRoute } from "@/routes/__root";
@@ -78,11 +79,12 @@ describe("LandingPage", () => {
     const h1 = await screen.findByRole("heading", { level: 1 });
     expect(h1.textContent).toBe("Change one thing. Hold the traffic. Measure what moved.");
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    expect(
-      screen.getByText(
-        "This site runs on simulated data. No cluster is attached, so every service, run and number in the console is generated in your browser, except the sample run, which replays figures recorded on the real testbed.",
-      ),
-    ).toBeTruthy();
+    // The demo notice's card says what is simulated and what is recorded, once.
+    const card = screen.getByRole("complementary", { name: DEMO_COPY.simulated.title });
+    expect(card.id).toBe("about");
+    expect(within(card).getByRole("heading", { level: 2 })).toBeTruthy();
+    expect(within(card).getAllByRole("term")).toHaveLength(3);
+    expect(screen.getAllByText(DEMO_COPY.simulated.body)).toHaveLength(1);
     expect(
       screen.getByRole("heading", {
         name: "50 ms added at one service, 354 ms added at the edge",
@@ -96,26 +98,91 @@ describe("LandingPage", () => {
       screen.getAllByText(includesText("the slow tail that browse p95 reads")).length,
     ).toBeGreaterThan(0);
     expect(document.title).toBe("Manteion");
+    // The header's disclosure is an outline badge: nothing is wrong, so no
+    // degraded colour and no warning glyph.
+    const simulated = screen.getByText("Simulated data", { selector: "header span" });
+    expect(simulated.className).not.toContain("status-degraded");
+    expect(simulated.querySelector("svg")).toBeNull();
+    // The footer repeats the label and links to the card.
+    const footer = screen.getByRole("contentinfo");
+    expect(footer.textContent).toContain("Simulated data");
+    expect(within(footer).getByRole("link", { name: "About this demo" }).getAttribute("href")).toBe(
+      "/#about",
+    );
   });
 
   it("draws the Online Boutique diagram with only the services in the example", async () => {
     renderLanding();
-    const diagram = await screen.findByRole("img", { name: /Online Boutique/ });
-    for (const s of [
-      "zeus",
-      "frontend",
-      "atropos SDK",
-      "productcatalogservice",
-      "manteion",
-      "recommendationservice",
-    ])
-      expect(within(diagram).getByText(s)).toBeTruthy();
-    for (const s of ["cartservice", "currencyservice", "checkoutservice"])
-      expect(within(diagram).queryByText(s)).toBeNull();
-    // The SDK is compiled into the service, not a sidecar in a shared pod.
-    expect(within(diagram).getByText("One process")).toBeTruthy();
-    expect(within(diagram).queryByText("Target pod")).toBeNull();
-    expect(diagram.parentElement?.classList.contains("overflow-x-auto")).toBe(true);
+    // Two layouts of one diagram: wide from 900px up, vertical below.
+    const diagrams = await screen.findAllByRole("img", { name: /Online Boutique/ });
+    expect(diagrams).toHaveLength(2);
+    for (const diagram of diagrams) {
+      for (const s of [
+        "zeus",
+        "frontend",
+        "atropos SDK",
+        "productcatalogservice",
+        "manteion",
+        "recommendationservice",
+      ])
+        expect(within(diagram).getByText(s)).toBeTruthy();
+      for (const s of ["cartservice", "currencyservice", "checkoutservice"])
+        expect(within(diagram).queryByText(s)).toBeNull();
+      // The SDK is compiled into the service, not a sidecar in a shared pod.
+      expect(within(diagram).getByText("One process")).toBeTruthy();
+      expect(within(diagram).queryByText("Target pod")).toBeNull();
+      // Neither scrolls sideways inside its card.
+      expect(diagram.closest(".overflow-x-auto")).toBeNull();
+      expect(diagram.getAttribute("width")).toBe("100%");
+    }
+    const [wide, tall] = diagrams as [HTMLElement, HTMLElement];
+    expect(wide.getAttribute("class")).toContain("max-nav:hidden");
+    expect(tall.getAttribute("class")).toContain("nav:hidden");
+    expect(tall.getAttribute("class")).not.toContain("max-nav:hidden");
+    expect(tall.getAttribute("viewBox")?.split(" ")[2]).toBe("320");
+    // Both carry the same captions.
+    for (const diagram of diagrams)
+      for (const t of [/open-loop load/, /direct call/, /measured here/, /long-polled/])
+        expect(within(diagram).getAllByText(t).length).toBeGreaterThan(0);
+  });
+
+  it("links back to the measured figures from an anchor", async () => {
+    renderLanding();
+    const heading = await screen.findByRole("heading", {
+      name: "50 ms added at one service, 354 ms added at the edge",
+    });
+    expect(heading.closest("section")?.id).toBe("measured");
+  });
+
+  it("says what the project is in the footer, from the repository's own words", async () => {
+    renderLanding();
+    const footer = await screen.findByRole("contentinfo");
+    expect(footer.textContent).toContain("faults-lab");
+    expect(footer.textContent).toContain("fault-injection testbed");
+    expect(
+      within(footer)
+        .getByRole("link", { name: /github\.com\/microfaults/ })
+        .getAttribute("href"),
+    ).toBe("https://github.com/microfaults");
+  });
+
+  it("keyboard order follows the page", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    await screen.findByRole("heading", { level: 1 });
+    const order = [
+      screen.getByRole("link", { name: /^GitHub/ }),
+      screen.getByRole("link", { name: "Open the console" }),
+      screen.getByRole("button", { name: "Run the sample experiment" }),
+      screen.getByRole("link", { name: "Browse the console" }),
+    ];
+    const reached: Element[] = [];
+    for (let i = 0; i < 12 && reached.length < order.length; i++) {
+      await user.tab();
+      const el = document.activeElement;
+      if (el && order.includes(el as HTMLElement) && !reached.includes(el)) reached.push(el);
+    }
+    expect(reached).toEqual(order);
   });
 
   it("lists what was held constant between phases", async () => {

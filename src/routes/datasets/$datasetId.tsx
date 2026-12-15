@@ -1,5 +1,5 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Topbar } from "@/components/layout/topbar";
+import { type Crumb, PageHeader } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,12 +14,14 @@ import {
 } from "@/components/ui/table";
 import { datasetsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
-import { cn, formatBytes, formatRelative, formatTtl, pluralize } from "@/lib/utils";
+import { formatBytes, formatRelative, formatTtl, pluralize } from "@/lib/utils";
 import type { Dataset } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+
+const DATASET_CRUMBS: Crumb[] = [{ label: "Datasets", to: "/datasets" }];
 
 export const Route = createFileRoute("/datasets/$datasetId")({
   component: DatasetDetailPage,
@@ -48,7 +50,7 @@ function DatasetDetailPage() {
   if (isLoading) {
     return (
       <>
-        <Topbar breadcrumbs={[{ label: "Datasets", to: "/datasets" }, datasetId]} />
+        <PageHeader title={datasetId} crumbs={DATASET_CRUMBS} mono />
         <div className="flex-1 overflow-y-auto px-6 py-6 text-sm text-muted-foreground">
           Loading…
         </div>
@@ -59,7 +61,7 @@ function DatasetDetailPage() {
   if (isError || !data) {
     return (
       <>
-        <Topbar breadcrumbs={[{ label: "Datasets", to: "/datasets" }, datasetId]} />
+        <PageHeader title={datasetId} crumbs={DATASET_CRUMBS} mono />
         <div className="flex-1 overflow-y-auto px-6 py-6">
           <p className="text-sm text-muted-foreground">
             Dataset <code className="font-mono">{datasetId}</code> not found.{" "}
@@ -77,9 +79,11 @@ function DatasetDetailPage() {
 
   return (
     <>
-      <Topbar
-        breadcrumbs={[{ label: "Datasets", to: "/datasets" }, datasetId]}
-        action={
+      <PageHeader
+        title={datasetId}
+        crumbs={DATASET_CRUMBS}
+        mono
+        actions={
           <div className="flex items-center gap-2">
             <UploadButton datasetId={datasetId} />
             <Button
@@ -143,7 +147,7 @@ function DatasetHeader({ dataset }: { dataset: Dataset }) {
   const poolCount = Object.keys(dataset.pool_stats).length;
   return (
     <div>
-      <h1 className="font-mono text-2xl font-semibold tracking-tight">{dataset.name}</h1>
+      <h2 className="font-mono text-2xl font-semibold tracking-tight">{dataset.name}</h2>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Badge variant="secondary" className="font-mono text-[10px]">
           {dataset.source}
@@ -195,7 +199,7 @@ function PoolSection({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="font-mono text-sm font-semibold">{name}</div>
-            <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+            <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] leading-normal text-muted-foreground">
               <span className="font-mono tabular-nums">{rowCount.toLocaleString()}</span>
               <span>rows ·</span>
               <span className="font-mono">{formatBytes(sizeBytes)}</span>
@@ -203,7 +207,11 @@ function PoolSection({
                 <>
                   <span>·</span>
                   {fields.map((f) => (
-                    <Badge key={f} variant="outline" className="font-mono text-[10px]">
+                    <Badge
+                      key={f}
+                      variant="outline"
+                      className="font-mono text-[10px] leading-normal"
+                    >
                       {f}
                     </Badge>
                   ))}
@@ -230,9 +238,7 @@ function PoolSection({
                   <TableHeader>
                     <TableRow>
                       {columns.map((c) => (
-                        <TableHead key={c} className="font-mono text-[11px]">
-                          {c}
-                        </TableHead>
+                        <TableHead key={c}>{c}</TableHead>
                       ))}
                     </TableRow>
                   </TableHeader>
@@ -310,7 +316,6 @@ function UploadButton({ datasetId }: { datasetId: string }) {
         size="sm"
         onClick={() => inputRef.current?.click()}
         disabled={upload.isPending}
-        className={cn(upload.isPending && "opacity-70")}
       >
         <Upload className="size-4" />
         {upload.isPending ? "Uploading…" : "Upload NDJSON"}

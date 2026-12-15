@@ -1,20 +1,20 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DetailPanel } from "@/components/layout/list-detail";
 import { RuleBuilder } from "@/components/rule-builder";
 import { FaultSpecPicker } from "@/components/rules/fault-spec-picker";
 import {
   fieldStack,
-  panelChrome,
   panelFooter,
   panelFooterRight,
   panelFooterRow,
-  panelHeader,
-  panelTitle,
 } from "@/components/rules/rule-editor.styles";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { faultsApi, rulesApi, servicesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
@@ -98,11 +98,23 @@ interface RuleEditorPanelProps {
   ruleId: string | null;
   isNew: boolean;
   onSaved: (rule: Rule) => void;
+  /** Also clears a selection that names no rule. */
   onDeleted: () => void;
+  onClose: () => void;
 }
 
-export function RuleEditorPanel({ ruleId, isNew, onSaved, onDeleted }: RuleEditorPanelProps) {
-  const { data: existing, isLoading } = useQuery({
+export function RuleEditorPanel({
+  ruleId,
+  isNew,
+  onSaved,
+  onDeleted,
+  onClose,
+}: RuleEditorPanelProps) {
+  const {
+    data: existing,
+    isLoading,
+    isError,
+  } = useQuery({
     queryKey: ["rule", ruleId],
     queryFn: () => rulesApi.getRule(ruleId as string),
     enabled: !isNew && ruleId !== null,
@@ -110,9 +122,27 @@ export function RuleEditorPanel({ ruleId, isNew, onSaved, onDeleted }: RuleEdito
 
   if (!isNew && isLoading) {
     return (
-      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-        Loading…
-      </div>
+      <DetailPanel title={ruleId} back="Rules" onClose={onClose}>
+        <RuleFormSkeleton />
+      </DetailPanel>
+    );
+  }
+
+  // A shared link after the demo reset, or Back to a deleted rule: never an
+  // editable blank form.
+  if (!isNew && isError) {
+    return (
+      <DetailPanel title={ruleId} back="Rules" onClose={onClose}>
+        <div className="flex flex-col items-center gap-3 py-8 text-center">
+          <p className="text-sm font-semibold">Rule not found</p>
+          <p className="text-xs text-muted-foreground">
+            No rule exists for id <code className="font-mono">{ruleId}</code>.
+          </p>
+          <Button variant="outline" size="sm" onClick={onDeleted}>
+            Clear selection
+          </Button>
+        </div>
+      </DetailPanel>
     );
   }
 
@@ -124,6 +154,7 @@ export function RuleEditorPanel({ ruleId, isNew, onSaved, onDeleted }: RuleEdito
       existing={existing}
       onSaved={onSaved}
       onDeleted={onDeleted}
+      onClose={onClose}
     />
   );
 }
@@ -134,12 +165,14 @@ function RuleEditorForm({
   existing,
   onSaved,
   onDeleted,
+  onClose,
 }: {
   isNew: boolean;
   ruleId: string | null;
   existing: Rule | undefined;
   onSaved: (rule: Rule) => void;
   onDeleted: () => void;
+  onClose: () => void;
 }) {
   const qc = useQueryClient();
   const initAst = useMemo(() => initialAstFromRule(existing), [existing]);
@@ -246,18 +279,76 @@ function RuleEditorForm({
     },
   });
 
+  const footer = (
+    <div className={panelFooter()}>
+      {issues.length > 0 && (
+        <ul className="space-y-0.5 text-[11px] leading-normal text-muted-foreground">
+          {issues.map((i) => (
+            <li key={`${i.field}:${i.message}`}>{i.message}</li>
+          ))}
+        </ul>
+      )}
+      {save.isError && (
+        <p className="text-xs text-destructive">
+          {save.error instanceof Error ? save.error.message : "Save failed."}
+        </p>
+      )}
+      <div className={panelFooterRow()}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="text-destructive hover:bg-destructive-muted hover:text-destructive"
+          disabled={isNew || del.isPending}
+          onClick={() => {
+            del.reset();
+            setConfirmDelete(true);
+          }}
+        >
+          Delete
+        </Button>
+        <ConfirmDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          title="Delete this rule?"
+          description={`Removes ${name || ruleId}. This cannot be undone.`}
+          confirmLabel="Delete rule"
+          destructive
+          pending={del.isPending}
+          error={del.isError ? describeApiError(del.error) : undefined}
+          onConfirm={() => del.mutate()}
+        />
+        <div className={panelFooterRight()}>
+          <Button variant="outline" size="sm" disabled>
+            Test push
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => save.mutate()}
+            disabled={save.isPending || issues.length > 0}
+          >
+            {save.isPending ? "Saving…" : "Save"}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <div className={panelChrome()}>
-      <div className={panelHeader()}>
-        <h2 className={panelTitle()}>{isNew ? "New rule" : name || ruleId}</h2>
-        <div className="flex items-center gap-2">
+    <DetailPanel
+      title={isNew ? "New rule" : name || ruleId}
+      subtitle={isNew ? undefined : ruleId}
+      back="Rules"
+      onClose={onClose}
+      actions={
+        <div className="flex items-center gap-2 pr-1">
           <Label htmlFor="panel-enabled" className="text-xs text-muted-foreground">
             Enabled
           </Label>
           <Switch id="panel-enabled" checked={enabled} onCheckedChange={setEnabled} />
         </div>
-      </div>
-
+      }
+      footer={footer}
+    >
       <div className={fieldStack()}>
         <Field label="Name">
           <Input
@@ -266,28 +357,25 @@ function RuleEditorForm({
             placeholder="my-rule"
             invalid={issueOn("name") && name.length > 0}
             mono
-            className="text-sm"
           />
         </Field>
 
         <Field label="Service">
-          <NativeSelect
-            aria-label="Service"
+          <Select
+            mono
             value={service}
             onChange={(e) => setService(e.target.value)}
             placeholder="Select service…"
             options={knownServices}
-            className="font-mono text-sm"
           />
         </Field>
 
         <Field label="Action type">
-          <NativeSelect
-            aria-label="Action type"
+          <Select
+            mono
             value={actionType}
             onChange={(e) => setActionType(e.target.value as typeof actionType)}
             options={["fault_spec", "fault_composition", "cachebox"]}
-            className="font-mono text-sm"
           />
         </Field>
 
@@ -303,48 +391,44 @@ function RuleEditorForm({
               onChange={(e) => setFaultCompId(e.target.value)}
               placeholder="comp-…"
               mono
-              className="text-sm"
             />
           </Field>
         )}
         {actionType === "cachebox" && (
           <>
             <Field label="Cachebox mode">
-              <NativeSelect
-                aria-label="Cachebox mode"
+              <Select
+                mono
                 value={cacheboxMode}
                 onChange={(e) => setCacheboxMode(e.target.value as typeof cacheboxMode)}
                 options={["passthrough", "replay", "replay_with_delay"]}
-                className="font-mono text-sm"
               />
             </Field>
             <Field label="Key strategy">
-              <NativeSelect
-                aria-label="Key strategy"
+              <Select
+                mono
                 value={cacheboxKeyStrategy}
                 onChange={(e) =>
                   setCacheboxKeyStrategy(e.target.value as typeof cacheboxKeyStrategy)
                 }
                 options={KEY_STRATEGY_OPTIONS}
-                className="font-mono text-sm"
               />
             </Field>
           </>
         )}
 
         <Field label="Mode">
-          <NativeSelect
-            aria-label="Mode"
+          <Select
+            mono
             value={mode}
             onChange={(e) => setMode(e.target.value as typeof mode)}
             options={["inline", "background"]}
-            className="font-mono text-sm"
           />
         </Field>
 
         <Field label="Injection point">
-          <NativeSelect
-            aria-label="Injection point"
+          <Select
+            mono
             value={injectionPoint || "any"}
             onChange={(e) =>
               setInjectionPoint(
@@ -352,7 +436,6 @@ function RuleEditorForm({
               )
             }
             options={[{ value: "any", label: "(any)" }, "ingress", "egress", "transient", "custom"]}
-            className="font-mono text-sm"
           />
         </Field>
 
@@ -360,7 +443,7 @@ function RuleEditorForm({
 
         <div className="space-y-1.5">
           <Label className="text-xs font-medium">Match criteria</Label>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] leading-normal text-muted-foreground">
             Build a rule condition or paste OPA rego directly.
           </p>
           <RuleBuilder
@@ -376,7 +459,7 @@ function RuleEditorForm({
 
         <Field
           label="Match priority"
-          hint="Higher numbers are evaluated first when multiple rules match the same request. Typical range 0–100."
+          help="Higher numbers are evaluated first when multiple rules match the same request. Typical range 0–100."
         >
           <Input
             type="number"
@@ -388,7 +471,6 @@ function RuleEditorForm({
             }
             invalid={issueOn("priority")}
             mono
-            className="text-sm"
           />
         </Field>
 
@@ -398,87 +480,31 @@ function RuleEditorForm({
           </summary>
           <div className="space-y-4 pt-2">
             <Field label="Start policy">
-              <NativeSelect
-                aria-label="Start policy"
+              <Select
+                mono
                 value={startPolicy}
                 onChange={(e) => setStartPolicy(e.target.value as typeof startPolicy)}
                 options={["deduplicate_by_rule", "always_start"]}
-                className="font-mono text-sm"
               />
             </Field>
           </div>
         </details>
       </div>
-
-      <div className={panelFooter()}>
-        {issues.length > 0 && (
-          <ul className="space-y-0.5 text-[11px] text-muted-foreground">
-            {issues.map((i) => (
-              <li key={`${i.field}:${i.message}`}>{i.message}</li>
-            ))}
-          </ul>
-        )}
-        {save.isError && (
-          <p className="text-xs text-destructive">
-            {save.error instanceof Error ? save.error.message : "Save failed."}
-          </p>
-        )}
-        <div className={panelFooterRow()}>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-            disabled={isNew || del.isPending}
-            onClick={() => {
-              del.reset();
-              setConfirmDelete(true);
-            }}
-          >
-            Delete
-          </Button>
-          <ConfirmDialog
-            open={confirmDelete}
-            onOpenChange={setConfirmDelete}
-            title="Delete this rule?"
-            description={`Removes ${name || ruleId}. This cannot be undone.`}
-            confirmLabel="Delete rule"
-            destructive
-            pending={del.isPending}
-            error={del.isError ? describeApiError(del.error) : undefined}
-            onConfirm={() => del.mutate()}
-          />
-          <div className={panelFooterRight()}>
-            <Button variant="outline" size="sm" disabled>
-              Test push
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => save.mutate()}
-              disabled={save.isPending || issues.length > 0}
-            >
-              {save.isPending ? "Saving…" : "Save"}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </DetailPanel>
   );
 }
 
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
+/** The rule form's shape while the rule loads: a label and a control per
+ *  field, so the panel does not jump when the form arrives. */
+function RuleFormSkeleton() {
   return (
-    <div className="space-y-1.5">
-      <Label className="text-xs font-medium">{label}</Label>
-      {children}
-      {hint && <p className="text-[11px] text-muted-foreground">{hint}</p>}
+    <div data-testid="rule-form-skeleton" aria-busy="true" className="grid gap-5">
+      {["name", "service", "priority", "action", "match"].map((k) => (
+        <div key={k} className="grid gap-2">
+          <Skeleton width={72} height={10} />
+          <Skeleton height={k === "match" ? 96 : 32} />
+        </div>
+      ))}
     </div>
   );
 }

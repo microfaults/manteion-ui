@@ -1,74 +1,92 @@
-"use client";
-
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const TooltipProvider = TooltipPrimitive.Provider;
+/** The design system's hover delay (Tooltip README: "delay ms 300"). */
+const TOOLTIP_DELAY = 300;
 
-const TooltipRoot = TooltipPrimitive.Root;
+const InsideProvider = React.createContext(false);
 
-const TooltipTrigger = TooltipPrimitive.Trigger;
-
-const TooltipContent = React.forwardRef<
-  React.ElementRef<typeof TooltipPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
-  <TooltipPrimitive.Portal>
-    <TooltipPrimitive.Content
-      ref={ref}
-      sideOffset={sideOffset}
-      className={cn(
-        "z-50 overflow-hidden rounded-md border border-border bg-popover px-3 py-1.5 text-xs text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 origin-[--radix-tooltip-content-transform-origin]",
-        className,
-      )}
-      {...props}
-    />
-  </TooltipPrimitive.Portal>
-));
-TooltipContent.displayName = TooltipPrimitive.Content.displayName;
-
-/** Contract feedback/Tooltip props. */
-export interface TooltipProps {
-  content: React.ReactNode;
-  side?: "top" | "bottom" | "left" | "right";
-  children: React.ReactNode;
-  style?: React.CSSProperties;
+/** The app's one tooltip provider, mounted at the root. */
+function TooltipProvider({
+  delayDuration = TOOLTIP_DELAY,
+  children,
+  ...props
+}: React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Provider>) {
+  return (
+    <TooltipPrimitive.Provider delayDuration={delayDuration} {...props}>
+      <InsideProvider.Provider value={true}>{children}</InsideProvider.Provider>
+    </TooltipPrimitive.Provider>
+  );
 }
 
-type TooltipRootProps = React.ComponentPropsWithoutRef<typeof TooltipPrimitive.Root>;
+export interface TooltipProps {
+  /** A few words. */
+  content: React.ReactNode;
+  side?: "top" | "right" | "bottom" | "left";
+  /** A key cap after the text, e.g. "Esc". */
+  shortcut?: string;
+  /** Hover delay in ms. Keyboard focus opens it at once. */
+  delay?: number;
+  /** One focusable element. */
+  children: React.ReactElement;
+  className?: string;
+}
 
-type TooltipComponentProps = TooltipRootProps & Partial<TooltipProps>;
+/** The trigger's own name, when it has one in `aria-label`. */
+function ariaLabelOf(child: React.ReactElement): unknown {
+  return (child.props as { "aria-label"?: unknown })["aria-label"];
+}
 
 /**
- * Hover/focus tooltip on a floating dark surface.
+ * Names or explains a control on hover and on keyboard focus.
  *
- * Overload: when a `content` prop is provided, self-composes
- * Provider + Root + Trigger (asChild) + Content so callers can drop a tooltip
- * onto any element, rendered on the dark popover surface (never the blue
- * primary token). Otherwise behaves as the Radix Root passthrough so existing
- * compound call sites that compose TooltipTrigger / TooltipContent keep
- * working unchanged.
+ * When the words add to the trigger's name, the trigger gets
+ * `aria-describedby`. When they repeat its `aria-label` (an icon button's
+ * tooltip), a wrapper span is the Radix trigger instead, so the button is not
+ * described by its own name twice.
  */
-function Tooltip(props: TooltipComponentProps) {
-  if (props.content === undefined) {
-    return <TooltipRoot {...(props as TooltipRootProps)} />;
-  }
+function Tooltip({
+  content,
+  side = "top",
+  shortcut,
+  delay = TOOLTIP_DELAY,
+  children,
+  className,
+}: TooltipProps) {
+  const hasProvider = React.useContext(InsideProvider);
+  const repeatsLabel = typeof content === "string" && content === ariaLabelOf(children);
 
-  const { content, side = "top", children, style } = props as TooltipProps;
-
-  return (
-    <TooltipProvider>
-      <TooltipRoot>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent side={side} style={style}>
+  const tooltip = (
+    <TooltipPrimitive.Root delayDuration={delay}>
+      <TooltipPrimitive.Trigger asChild>
+        {repeatsLabel ? <span className="inline-flex">{children}</span> : children}
+      </TooltipPrimitive.Trigger>
+      <TooltipPrimitive.Portal>
+        <TooltipPrimitive.Content
+          side={side}
+          sideOffset={6}
+          className={cn(
+            "z-tooltip max-w-60 rounded-md border border-border bg-popover px-2 py-1 text-small text-popover-foreground shadow-popover",
+            "animate-in fade-in-0 duration-base ease-out",
+            className,
+          )}
+        >
           {content}
-        </TooltipContent>
-      </TooltipRoot>
-    </TooltipProvider>
+          {shortcut ? (
+            <kbd className="ml-1.5 inline-flex h-[18px] items-center rounded-sm border border-border-strong bg-muted px-1 font-mono text-[11px] font-medium leading-4 text-muted-foreground">
+              {shortcut}
+            </kbd>
+          ) : null}
+        </TooltipPrimitive.Content>
+      </TooltipPrimitive.Portal>
+    </TooltipPrimitive.Root>
   );
+
+  // The app root provides one; isolated renders (tests, stories) get their own.
+  return hasProvider ? tooltip : <TooltipProvider>{tooltip}</TooltipProvider>;
 }
 Tooltip.displayName = "Tooltip";
 
-export { Tooltip, TooltipRoot, TooltipTrigger, TooltipContent, TooltipProvider };
+export { Tooltip, TooltipProvider };

@@ -1,9 +1,10 @@
 /// <reference types="vitest/config" />
 import type { Plugin } from "vite";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import path from "node:path";
+import { socialMetaTags } from "./src/lib/social-meta.ts";
 
 /** `/prometheus` root is not the Prometheus web UI (that app uses absolute `/graph`, `/static/...`). Only `/prometheus/api/v1/*` is meant for fetch; browsing `/prometheus` shows this hint in dev. */
 function prometheusDevLanding(): Plugin {
@@ -45,10 +46,20 @@ function prometheusDevLanding(): Plugin {
   };
 }
 
+/** Injects the demo's social tags (see src/lib/social-meta.ts, which decides
+ *  when there are any). */
+function socialMeta(env: Record<string, string>): Plugin {
+  return {
+    name: "social-meta",
+    transformIndexHtml: () => socialMetaTags(env),
+  };
+}
+
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     prometheusDevLanding(),
+    socialMeta(loadEnv(mode, process.cwd(), "VITE_")),
     TanStackRouterVite({
       routesDirectory: "./src/routes",
       generatedRouteTree: "./src/routeTree.gen.ts",
@@ -109,4 +120,4 @@ export default defineConfig({
     // directory so `vitest run` in any working tree is reliable.
     exclude: ["**/node_modules/**", "**/dist/**", "**/.claude/**"],
   },
-});
+}));

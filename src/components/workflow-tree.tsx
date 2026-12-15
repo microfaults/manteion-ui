@@ -72,11 +72,11 @@ function childrenOf(node: WorkflowNode): WorkflowNode[] {
  *  (sequence | parallel | delay | optional | request). */
 function NodeTypeChip({ type }: { type: WorkflowNode["type"] }) {
   const palette: Record<WorkflowNode["type"], string> = {
-    sequence: "bg-chart-1/15 text-chart-1",
-    parallel: "bg-chart-4/15 text-chart-4",
-    delay: "bg-muted-foreground/15 text-muted-foreground",
-    optional: "bg-chart-5/15 text-chart-5",
-    request: "bg-chart-3/15 text-chart-3",
+    sequence: "text-chart-1",
+    parallel: "text-chart-4",
+    delay: "text-muted-foreground",
+    optional: "text-chart-5",
+    request: "text-chart-3",
   };
   return (
     <span

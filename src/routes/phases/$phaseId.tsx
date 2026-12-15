@@ -1,4 +1,4 @@
-import { Topbar } from "@/components/layout/topbar";
+import { PageHeader } from "@/components/layout/topbar";
 import { PhaseDetail } from "@/components/phases/phase-detail";
 import { createFileRoute } from "@tanstack/react-router";
 
@@ -10,7 +10,7 @@ function PhaseDetailPage() {
   const { phaseId } = Route.useParams();
   return (
     <>
-      <Topbar breadcrumbs={[{ label: "Phases", to: "/phases" }, phaseId]} />
+      <PageHeader title={phaseId} crumbs={[{ label: "Phases", to: "/phases" }]} mono />
       <div className="flex-1 overflow-y-auto px-6 py-6">
         <PhaseDetail phaseId={phaseId} />
       </div>

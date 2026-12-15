@@ -3,11 +3,13 @@
  * fallback for run-only phases (captioned, so the operator knows the numbers
  * came from zeus's in-memory summary rather than manteion's tables).
  */
+import { Skeleton } from "@/components/ui/skeleton";
 import { isRecordedPhase } from "@/lib/api/mock-experiments";
+import { SAMPLE_RECORDED_ON } from "@/lib/api/mock-fixtures";
 import { IS_MOCK } from "@/lib/env";
 import { type PhaseMetrics, pctDelta } from "@/lib/phase-metrics";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
-import { formatCount, formatLatencyUs } from "@/lib/utils";
+import { formatCount, formatLatencyUs, formatPercent, formatRate } from "@/lib/utils";
 import { ACTIVE_PHASE_STATUSES, type PhaseSummary } from "@/types/api";
 import { AlertTriangle } from "lucide-react";
 
@@ -28,19 +30,21 @@ export function MetricsGrid({
   phaseId?: string;
 }) {
   const delta =
-    metrics.p99_us != null && baselineP99Us ? pctDelta(baselineP99Us, metrics.p99_us) : undefined;
+    metrics.p99_us != null && baselineP99Us
+      ? {
+          text: pctDelta(baselineP99Us, metrics.p99_us),
+          faster: metrics.p99_us < baselineP99Us,
+          slower: metrics.p99_us > baselineP99Us,
+        }
+      : undefined;
   return (
     <div className="rounded-md border border-border bg-muted/30 p-2 text-xs">
       <div className="grid grid-cols-3 gap-2">
+        <Metric label="p99" value={formatLatencyUs(metrics.p99_us)} delta={delta} />
+        <Metric label="Rate" value={formatRate(metrics.rps)} />
         <Metric
-          label="p99"
-          value={formatLatencyUs(metrics.p99_us, latencyDecimals(phaseId))}
-          delta={delta}
-        />
-        <Metric label="RPS" value={metrics.rps != null ? metrics.rps.toFixed(1) : "—"} />
-        <Metric
-          label="errors"
-          value={metrics.error_rate != null ? `${(metrics.error_rate * 100).toFixed(2)}%` : "—"}
+          label="Errors"
+          value={metrics.error_rate != null ? formatPercent(metrics.error_rate * 100) : "—"}
         />
       </div>
       {metrics.dropped_iterations ? (
@@ -63,6 +67,23 @@ export function MetricsGrid({
   );
 }
 
+/** MetricsGrid's shape while a phase's results load: the same box and
+ *  columns, so nothing jumps when the numbers arrive. */
+export function MetricsGridSkeleton() {
+  return (
+    <div aria-busy="true" className="rounded-md border border-border bg-muted/30 p-2 text-xs">
+      <div className="grid grid-cols-3 gap-2">
+        {["p99", "rate", "errors"].map((k) => (
+          <div key={k} className="grid gap-1 py-0.5">
+            <Skeleton width={32} height={10} />
+            <Skeleton width={64} height={16} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** Mock build only: where a phase's stored numbers came from. The sample's
  *  phases replay the real run when it ran unmodified to its end; everything
  *  else is generated in the browser. */
@@ -78,12 +99,6 @@ export function phasesProvenance(phaseIds: readonly string[]): "recorded" | "syn
     : "synthetic";
 }
 
-/** Decimal places for a phase's latencies: recorded figures keep the one
- *  decimal they were measured with; everything else uses the default format. */
-export function latencyDecimals(phaseId?: string): number | undefined {
-  return IS_MOCK && phaseProvenance(phaseId) === "recorded" ? 1 : undefined;
-}
-
 function ProvenanceTag({ provenance }: { provenance: "recorded" | "synthetic" }) {
   const recorded = provenance === "recorded";
   return (
@@ -91,7 +106,7 @@ function ProvenanceTag({ provenance }: { provenance: "recorded" | "synthetic" })
       className="mt-1.5 inline-block rounded border border-border px-1 py-px text-[10px] text-muted-foreground"
       title={
         recorded
-          ? "Measured on the real testbed on 2026-08-25 (experiment exp12-dose), replayed here"
+          ? `Measured on the real testbed on ${SAMPLE_RECORDED_ON} (experiment exp12-dose), replayed here`
           : "Generated in your browser; no load ran"
       }
     >
@@ -100,20 +115,30 @@ function ProvenanceTag({ provenance }: { provenance: "recorded" | "synthetic" })
   );
 }
 
-function Metric({ label, value, delta }: { label: string; value: string; delta?: string }) {
+function Metric({
+  label,
+  value,
+  delta,
+}: {
+  label: string;
+  value: string;
+  delta?: { text: string; faster: boolean; slower: boolean };
+}) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="text-[10px] text-muted-foreground">{label}</div>
       <div className="font-mono font-medium">{value}</div>
-      {delta ? (
+      {delta?.text ? (
         <div
           className={
-            delta.startsWith("-")
+            delta.faster
               ? "text-[10px] text-status-healthy"
-              : "text-[10px] text-status-down"
+              : delta.slower
+                ? "text-[10px] text-status-down"
+                : "text-[10px] text-muted-foreground"
           }
         >
-          {delta}
+          {delta.text}
         </div>
       ) : null}
     </div>
@@ -142,7 +167,7 @@ export function PhaseRowResults({
   if (phase.status === "skipped") {
     return <p className="text-xs italic text-muted-foreground">Skipped — nothing measured.</p>;
   }
-  if (state.isLoading) return <p className="text-xs text-muted-foreground">Loading results…</p>;
+  if (state.isLoading) return <MetricsGridSkeleton />;
   if (state.metrics) {
     const caption = phase.workflows.length === 1 ? phase.workflows[0]?.workflow_id : undefined;
     return (

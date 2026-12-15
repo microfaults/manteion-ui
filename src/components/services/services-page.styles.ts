@@ -7,10 +7,10 @@ const focusRing =
 
 /** Clickable instance row; honors data-selected for the open detail panel. */
 export const instanceRow = cva(
-  `cursor-pointer hover:bg-muted/50 data-[selected]:bg-primary/10 data-[selected]:[box-shadow:inset_2px_0_0_var(--primary)] ${focusRing}`,
+  `cursor-pointer hover:bg-accent data-[selected]:bg-primary-muted data-[selected]:[box-shadow:inset_2px_0_0_var(--primary)] ${focusRing}`,
 );
 
 /** Group header row (one per service). */
 export const groupRow = cva(
-  `cursor-pointer select-none bg-muted/40 hover:bg-muted/60 [&_td]:py-2 ${focusRing}`,
+  `cursor-pointer select-none bg-muted/40 hover:bg-accent [&_td]:py-2 ${focusRing}`,
 );

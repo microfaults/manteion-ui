@@ -2,8 +2,10 @@
  * GrafanaButton — compact square icon button that deep-links a panel into
  * Grafana. Renders an anchor (opens in a new tab) wrapped in the Tooltip
  * wrapper so the accessible label is also discoverable on hover/focus.
+ * Operator build only: nothing renders in the mock build, or without a link.
  */
 import { Tooltip } from "@/components/ui/tooltip";
+import { IS_MOCK } from "@/lib/env";
 import { cn } from "@/lib/utils";
 import { ExternalLink } from "lucide-react";
 
@@ -23,6 +25,7 @@ export function GrafanaButton({
   size = 32,
   style,
 }: GrafanaButtonProps) {
+  if (IS_MOCK || !href) return null;
   return (
     <Tooltip content={label}>
       <a
@@ -39,7 +42,6 @@ export function GrafanaButton({
           "max-sm:min-h-11 max-sm:min-w-11",
           "hover:bg-muted hover:text-foreground",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-          !href && "pointer-events-none opacity-50",
         )}
       >
         <ExternalLink size={Math.round(size * 0.5)} aria-hidden />

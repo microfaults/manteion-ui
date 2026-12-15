@@ -18,6 +18,7 @@
  * Extracted from src/routes/dashboard.tsx so the route component stays
  * focused on data orchestration.
  */
+import { formatRate } from "@/lib/utils";
 import type { SDKInstance } from "@/types/api";
 
 export type ServicePanelRow = {
@@ -66,7 +67,7 @@ export function buildServicesPanelRows(
         instanceCount: group.length,
         source: "sdk",
         dotStatus,
-        hint: formatServiceRateHint(group.length, rates, serviceName, rateQuery),
+        hint: formatServiceRateHint(rates, serviceName, rateQuery),
       });
       seen.add(serviceName);
     }
@@ -80,12 +81,16 @@ export function buildServicesPanelRows(
       instanceCount: 1,
       source: "metrics",
       dotStatus: "unknown",
-      hint: formatServiceRateHint(1, rates, name, rateQuery),
+      hint: formatServiceRateHint(rates, name, rateQuery),
     });
     seen.add(name);
   }
 
-  rows.sort((a, b) => a.name.localeCompare(b.name));
+  // Down first, then degraded, unknown and healthy; by name within a status
+  // (design system ServiceRow: sort by status, then name).
+  rows.sort(
+    (a, b) => STATUS_RANK[a.dotStatus] - STATUS_RANK[b.dotStatus] || a.name.localeCompare(b.name),
+  );
   return { total: rows.length, rows };
 }
 
@@ -96,6 +101,13 @@ export function formatVersion(version: string): string {
 }
 
 // ── internals ──────────────────────────────────────────────────────────
+
+const STATUS_RANK: Record<ServicePanelRow["dotStatus"], number> = {
+  down: 0,
+  degraded: 1,
+  unknown: 2,
+  healthy: 3,
+};
 
 function sdkInstanceToDotStatus(status: SDKInstance["status"]): ServicePanelRow["dotStatus"] {
   if (status === "alive") return "healthy";
@@ -164,16 +176,13 @@ function lookupCallRate(
 }
 
 function formatServiceRateHint(
-  instanceCount: number,
   rates: Record<string, number> | undefined,
   serviceName: string,
   rateQuery: { ratesLoading: boolean; ratesError: boolean },
 ): string {
-  const prefix = instanceCount > 1 ? `${instanceCount} pods · ` : "";
-  if (rateQuery.ratesLoading) return `${prefix}loading req/s…`;
-  if (rateQuery.ratesError) return `${prefix}req/s unavailable (Prometheus)`;
+  if (rateQuery.ratesLoading) return "—";
+  if (rateQuery.ratesError) return "req/s unavailable (Prometheus)";
   const r = lookupCallRate(rates, serviceName);
-  if (r != null && r > 0) return `${prefix}${r.toFixed(2)} req/s`;
-  if (r != null && r === 0) return `${prefix}0 req/s`;
-  return `${prefix}no req/s in Prometheus for this SDK name (span service_name may differ)`;
+  if (r != null) return formatRate(r);
+  return "no req/s in Prometheus for this SDK name (span service_name may differ)";
 }

@@ -1,26 +1,21 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { Topbar } from "@/components/layout/topbar";
+import { type Crumb, PageHeader } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkflowTree } from "@/components/workflow-tree";
 import { workflowsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import { cn } from "@/lib/utils";
-import type { WaitPolicy, Workflow, WorkflowNode } from "@/lib/workflow-types";
+import type { Workflow, WorkflowNode } from "@/lib/workflow-types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+
+const WORKFLOW_CRUMBS: Crumb[] = [{ label: "Workflows", to: "/workflows" }];
 
 export const Route = createFileRoute("/workflows/$workflowId")({
   component: WorkflowDetailPage,
@@ -64,9 +59,7 @@ function WorkflowDetailPage() {
   if (isLoading) {
     return (
       <>
-        <Topbar
-          breadcrumbs={["online-boutique", { label: "Workflows", to: "/workflows" }, workflowId]}
-        />
+        <PageHeader title={workflowId} crumbs={WORKFLOW_CRUMBS} mono />
         <div className="flex-1 overflow-y-auto px-6 py-6 text-sm text-muted-foreground">
           Loading…
         </div>
@@ -77,9 +70,7 @@ function WorkflowDetailPage() {
   if (isError || !data) {
     return (
       <>
-        <Topbar
-          breadcrumbs={["online-boutique", { label: "Workflows", to: "/workflows" }, workflowId]}
-        />
+        <PageHeader title={workflowId} crumbs={WORKFLOW_CRUMBS} mono />
         <div className="flex-1 overflow-y-auto px-6 py-6">
           <p className="text-sm text-muted-foreground">
             Workflow <code className="font-mono">{workflowId}</code> not found.{" "}
@@ -95,9 +86,11 @@ function WorkflowDetailPage() {
 
   return (
     <>
-      <Topbar
-        breadcrumbs={["online-boutique", { label: "Workflows", to: "/workflows" }, workflowId]}
-        action={
+      <PageHeader
+        title={workflowId}
+        crumbs={WORKFLOW_CRUMBS}
+        mono
+        actions={
           <div className="flex items-center gap-2">
             <Button
               type="button"
@@ -140,7 +133,7 @@ function WorkflowDetailPage() {
                 <div className="mb-3 flex items-center justify-between">
                   <div>
                     <h2 className="text-sm font-semibold">DSL tree</h2>
-                    <p className="mt-0.5 font-mono text-[10px] uppercase tracking-wide text-muted-foreground">
+                    <p className="mt-0.5 font-mono text-[10px] leading-normal uppercase tracking-wide text-muted-foreground">
                       sequence · parallel · delay · optional · request
                     </p>
                   </div>
@@ -167,7 +160,7 @@ function WorkflowDetailPage() {
                 </TabsContent>
 
                 <TabsContent value="json" className="mt-0">
-                  <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px]">
+                  <pre className="max-h-[60vh] overflow-auto rounded-md border bg-muted/40 p-3 font-mono text-[11px] leading-normal">
                     {JSON.stringify(data, null, 2)}
                   </pre>
                 </TabsContent>
@@ -186,10 +179,10 @@ function WorkflowHeader({ workflow }: { workflow: Workflow }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
-        <h1 className="font-mono text-2xl font-semibold tracking-tight">{workflow.name}</h1>
+        <h2 className="font-mono text-2xl font-semibold tracking-tight">{workflow.name}</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           {workflow.version} · targets{" "}
-          <span className="font-mono text-foreground/80">{workflow.targets.join(", ")}</span> ·{" "}
+          <span className="font-mono text-mono">{workflow.targets.join(", ")}</span> ·{" "}
           {countAllNodes(workflow.root, "request")} request nodes
         </p>
         {workflow.description ? (
@@ -275,20 +268,7 @@ function renderTypeSpecificFields(node: WorkflowNode) {
     case "parallel":
       return (
         <>
-          <FieldRaw label="Wait policy">
-            <Select value={node.waitPolicy} onValueChange={() => {}}>
-              <SelectTrigger className="h-8 w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {WAIT_POLICIES.map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {p}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FieldRaw>
+          <Field label="Wait policy" value={node.waitPolicy} mono />
           {node.waitPolicy === "n_of_m" && node.n != null ? (
             <Field label="n" value={String(node.n)} mono />
           ) : null}
@@ -320,12 +300,10 @@ function renderTypeSpecificFields(node: WorkflowNode) {
   }
 }
 
-const WAIT_POLICIES: WaitPolicy[] = ["all", "any", "n_of_m"];
-
 function Field({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="space-y-1">
-      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="text-[10px] leading-normal font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
       <div className={cn("rounded-md border bg-muted/30 px-2 py-1.5 text-xs", mono && "font-mono")}>
@@ -338,7 +316,7 @@ function Field({ label, value, mono }: { label: string; value: string; mono?: bo
 function FieldRaw({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="text-[10px] leading-normal font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </div>
       {children}

@@ -126,6 +126,7 @@ holds the two values the mock build needs.
 | `VITE_GRAFANA_URL` | unset | Grafana base URL. When set, the dashboard and the experiment page link to `/d/atropos-overview`. Unset hides the links. For an in-cluster Grafana, `.env.example` suggests `kubectl port-forward svc/grafana 3001:3000` and `http://localhost:3001`. |
 | `VITE_GRAFANA_EMBED` | unset | `true` embeds Grafana panels in iframes on the experiment page. It needs `allow_embedding = true` on the Grafana side; without that Grafana refuses the frame. |
 | `VITE_OPERATOR` | unset | Default "Created by" value in the new-experiment wizard. |
+| `VITE_SITE_URL` | unset | Absolute URL of the public demo; `.env.demo` sets it. In a mock build it adds Open Graph and Twitter tags that point at `public/og-image.png`. Operator builds ignore it. |
 
 ## Continuous integration and releases
 
@@ -163,7 +164,7 @@ environment `demo` the job runs in. With the deploy switched off, a release stil
 |---|---|
 | Build | Vite 8 with `@vitejs/plugin-react-swc` |
 | Framework | React 19, TypeScript in strict mode |
-| Styling | Tailwind CSS 3 with CSS variables in `src/globals.css` |
+| Styling | Tailwind CSS 3 with the Manteion design system's tokens as CSS variables in `src/globals.css`; `tailwind.config.ts` maps each token to a Tailwind key |
 | Components | shadcn/ui, copied in under `src/components/ui/` |
 | Routing | TanStack Router, file-based |
 | Server state | TanStack Query |

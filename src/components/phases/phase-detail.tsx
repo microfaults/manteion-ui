@@ -5,17 +5,20 @@
  * run.state timeline observed while polling, and results (harvested, else
  * zeus run stats) once the phase is terminal.
  */
-import { AcceleratedTag } from "@/components/experiments/accelerated-tag";
+
+import { AcceleratedTag, displayProgress } from "@/components/experiments/accelerated-tag";
 import {
   MetricsGrid,
-  latencyDecimals,
+  MetricsGridSkeleton,
   phaseProvenance,
 } from "@/components/experiments/phase-row-results";
 import { PhasePill } from "@/components/phase-pill";
 import { StatCard } from "@/components/stat-card";
+import { StatusPill } from "@/components/status-pill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -28,15 +31,23 @@ import { experimentsApi, phasesApi, rulesApi, workflowsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import type { PhaseFinalStatus } from "@/lib/api/phases";
 import { IS_MOCK } from "@/lib/env";
-import { phaseDatasetIds, phaseProgress } from "@/lib/phase-metrics";
+import { type PhaseProgress, phaseDatasetIds, workflowRateLabel } from "@/lib/phase-metrics";
+import { phaseStatusPill } from "@/lib/status-kinds";
 import { useFinalRefetch } from "@/lib/use-final-refetch";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
 import { type RunTransition, useRunStateTimeline, useZeusRun } from "@/lib/use-zeus-run";
-import { cn, formatCount, formatDurationMs, formatLatencyUs, formatRelative } from "@/lib/utils";
+import {
+  cn,
+  formatDurationMs,
+  formatInteger,
+  formatLatencyMs,
+  formatLatencyUs,
+  formatPercent,
+  formatRelative,
+} from "@/lib/utils";
 import {
   ACTIVE_PHASE_STATUSES,
   type PhaseDetail as PhaseDetailDto,
-  type PhaseStatus,
   type PhaseSummary,
   type PhaseWorkflow,
   TERMINAL_PHASE_STATUSES,
@@ -45,21 +56,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
-const badgeVariant: Record<
-  PhaseStatus,
-  "secondary" | "default" | "status-degraded" | "status-healthy" | "status-down" | "outline"
-> = {
-  pending: "secondary",
-  running: "default",
-  paused: "status-degraded",
-  draining: "status-degraded",
-  completed: "status-healthy",
-  failed: "status-down",
-  skipped: "outline",
-};
-const SECTION = "text-[10px] font-semibold uppercase tracking-wider text-muted-foreground";
+const SECTION =
+  "text-[10px] leading-normal font-semibold uppercase tracking-wider text-muted-foreground";
 const shortId = (id: string) => (id.length > 10 ? `${id.slice(0, 10)}…` : id);
 const clock = (iso: string) => new Date(iso).toLocaleTimeString([], { hour12: false });
+
+/** The mock engine ends a phase after 8 s, so the demo polls each second to
+ *  show the end on time; a real phase keeps 5 s. */
+const activePollMs = () => (IS_MOCK ? 1_000 : 5_000);
 
 interface PhaseDetailProps {
   phaseId: string;
@@ -76,7 +80,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
     queryKey: ["phase-detail", phaseId],
     queryFn: () => phasesApi.getPhaseDetail(phaseId),
     refetchInterval: (q) =>
-      q.state.data && ACTIVE_PHASE_STATUSES.has(q.state.data.status) ? 5_000 : false,
+      q.state.data && ACTIVE_PHASE_STATUSES.has(q.state.data.status) ? activePollMs() : false,
     retry: false,
   });
   const phase = detail.data;
@@ -141,7 +145,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
     onError: (e: unknown) => setActionError(describeApiError(e)),
   });
 
-  if (detail.isLoading) return <p className="text-sm text-muted-foreground">Loading phase…</p>;
+  if (detail.isLoading) return <PhaseDetailSkeleton />;
   if (detail.isError || !phase) {
     return <p className="text-sm text-status-down">{describeApiError(detail.error)}</p>;
   }
@@ -151,7 +155,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
   const index = exp?.phases.findIndex((p) => p.id === phase.id) ?? -1;
   const anyActive = exp?.phases.some((p) => ACTIVE_PHASE_STATUSES.has(p.status)) ?? true;
   const canStart = exp?.status === "running" && phase.status === "pending" && !anyActive;
-  const progress = phaseProgress(phase, now);
+  const progress = displayProgress(phase, now);
   const runs = phase.workflows.filter((w) => w.zeus_run_id).length;
   const attacks = phase.workflows.filter((w) => w.zeus_attack_id).length;
   const metrics = results.metrics;
@@ -161,7 +165,6 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
     : undefined;
   // The mock build generates its numbers, or replays the sample's recorded ones.
   const resultSource = IS_MOCK ? phaseProvenance(phaseId) : "harvested";
-  const decimals = latencyDecimals(phaseId);
   const failureReason =
     phase.failure_reason ?? exp?.phases.find((p) => p.id === phase.id)?.failure_reason;
 
@@ -169,12 +172,12 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start gap-3">
         <PhasePill name={phase.name} status={phase.status} widthPx={16} className="mt-1.5 h-6" />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_14rem]">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-mono text-lg font-semibold">{phase.name}</h1>
-            <Badge variant={badgeVariant[phase.status]} dot={phase.status !== "pending"}>
-              {phase.status}
-            </Badge>
+            <h2 className="font-mono text-lg font-semibold [overflow-wrap:anywhere]">
+              {phase.name}
+            </h2>
+            <StatusPill {...phaseStatusPill(phase.status)} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {index >= 0 && total ? `phase ${index + 1} of ${total} in ` : "in "}
@@ -194,7 +197,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
             />
           ) : null}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div data-part="phase-actions" className="flex flex-wrap items-center gap-1.5">
           {phase.status === "running" || phase.status === "draining" ? (
             <Button
               size="sm"
@@ -225,9 +228,10 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
               >
                 Stop
               </Button>
-              <NativeSelect
+              <Select
                 aria-label="Stop status"
-                className="h-8 w-28 text-xs"
+                size="sm"
+                className="w-28"
                 value={stopStatus}
                 onChange={(e) => setStopStatus(e.target.value as PhaseFinalStatus)}
                 options={["completed", "failed", "skipped"]}
@@ -246,9 +250,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatCard
           label="Requests sent"
-          value={
-            <span className="font-mono">{metrics ? formatCount(metrics.request_count) : "—"}</span>
-          }
+          value={metrics ? formatInteger(metrics.request_count) : "—"}
           footer={
             metrics
               ? metrics.source === "zeus"
@@ -259,20 +261,17 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
         />
         <StatCard
           label="Errors"
-          value={
-            <span className="font-mono">
-              {metrics?.error_rate != null ? `${(metrics.error_rate * 100).toFixed(2)}%` : "—"}
-            </span>
-          }
+          value={metrics?.error_rate != null ? formatPercent(metrics.error_rate * 100) : "—"}
           footer={
             metrics
-              ? `${formatCount(metrics.error_count)} of ${formatCount(metrics.request_count)}`
+              ? `${formatInteger(metrics.error_count)} of ${formatInteger(metrics.request_count)}`
               : "final at completion"
           }
         />
         <StatCard
           label="p99"
-          value={<span className="font-mono">{formatLatencyUs(metrics?.p99_us, decimals)}</span>}
+          value={metrics?.p99_us != null ? formatLatencyMs(metrics.p99_us / 1000).value : "—"}
+          unit={metrics?.p99_us != null ? formatLatencyMs(metrics.p99_us / 1000).unit : undefined}
           footer={
             metrics?.source === "zeus"
               ? "zeus run stats · ns→µs"
@@ -283,11 +282,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
         />
         <StatCard
           label="Load drivers"
-          value={
-            <span className="font-mono">
-              {runs} run{runs === 1 ? "" : "s"}
-            </span>
-          }
+          value={`${runs} run${runs === 1 ? "" : "s"}`}
           footer={`${attacks} attack${attacks === 1 ? "" : "s"}`}
         />
       </div>
@@ -309,12 +304,12 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
           <TableHeader>
             <TableRow>
               <TableHead>Workflow</TableHead>
-              <TableHead className="text-right">VUs</TableHead>
-              <TableHead className="text-right">rate</TableHead>
-              <TableHead className="text-right">duration</TableHead>
-              <TableHead>dataset</TableHead>
-              <TableHead>zeus run</TableHead>
-              <TableHead>status</TableHead>
+              <TableHead className="text-right max-nav:hidden">VUs</TableHead>
+              <TableHead className="text-right max-nav:hidden">Rate</TableHead>
+              <TableHead className="text-right max-nav:hidden">Duration</TableHead>
+              <TableHead className="max-nav:hidden">Dataset</TableHead>
+              <TableHead className="max-nav:hidden">Zeus run</TableHead>
+              <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -442,19 +437,20 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
             the zeus run summary.
           </p>
         ) : results.isLoading ? (
-          <p className="mt-2 text-xs text-muted-foreground">Loading results…</p>
+          <div className="mt-3">
+            <MetricsGridSkeleton />
+          </div>
         ) : metrics ? (
           <div className="mt-3 grid gap-3 md:grid-cols-[1fr_16rem]">
             <MetricsGrid metrics={metrics} phaseId={phaseId} />
             <dl className="grid grid-cols-[6rem_1fr] gap-y-1 text-xs">
               <dt className="text-muted-foreground">p50 · p95</dt>
               <dd className="font-mono">
-                {formatLatencyUs(metrics.p50_us, decimals)} ·{" "}
-                {formatLatencyUs(metrics.p95_us, decimals)}
+                {formatLatencyUs(metrics.p50_us)} · {formatLatencyUs(metrics.p95_us)}
               </dd>
               <dt className="text-muted-foreground">cache hit</dt>
               <dd className="font-mono">
-                {cacheHit != null ? `${(cacheHit * 100).toFixed(1)}%` : "—"}
+                {cacheHit != null ? formatPercent(cacheHit * 100) : "—"}
               </dd>
               <dt className="text-muted-foreground">verdict</dt>
               <dd className="font-mono">{results.results?.verdict?.verdict ?? "—"}</dd>
@@ -477,7 +473,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
 function ProgressLine({
   phase,
   progress,
-}: { phase: PhaseDetailDto; progress: ReturnType<typeof phaseProgress> }) {
+}: { phase: PhaseDetailDto; progress: PhaseProgress | null }) {
   if (phase.status === "pending") {
     return (
       <p className="mt-1 text-xs text-muted-foreground">
@@ -491,9 +487,12 @@ function ProgressLine({
       <div className="mt-1">
         <p className="text-xs text-muted-foreground">
           {phase.status !== "running" ? `${phase.status} · ` : ""}
-          {formatDurationMs(progress.elapsedMs)}
-          {progress.plannedMs != null ? ` / ${formatDurationMs(progress.plannedMs)}` : ""} ·
-          time-based (no mid-run metrics)
+          <span className="tabular-nums">
+            {formatDurationMs(progress.elapsedMs)}
+            {progress.plannedMs != null ? ` / ${formatDurationMs(progress.plannedMs)}` : ""}
+            {progress.fraction != null ? ` · ${Math.round(progress.fraction * 100)}%` : ""}
+          </span>{" "}
+          · time-based (no mid-run metrics)
           <AcceleratedTag phaseId={phase.id} />
         </p>
         {progress.fraction != null ? (
@@ -509,7 +508,8 @@ function ProgressLine({
   }
   return (
     <p className="mt-1 text-xs text-muted-foreground">
-      {formatDurationMs(progress.elapsedMs)} · {formatRelative(phase.started_at)}
+      <span className="tabular-nums">{formatDurationMs(progress.elapsedMs)}</span> ·{" "}
+      {formatRelative(phase.started_at)}
       {phase.completed_at ? ` → ${formatRelative(phase.completed_at)}` : ""}
       <AcceleratedTag phaseId={phase.id} />
     </p>
@@ -530,18 +530,20 @@ function WorkflowRow({
   return (
     <TableRow>
       <TableCell className="font-mono text-xs">{name}</TableCell>
-      <TableCell className="text-right font-mono text-xs">{workflow.vus ?? "—"}</TableCell>
-      <TableCell className="text-right font-mono text-xs">
-        {workflow.rate_rps ? `${workflow.rate_rps} rps` : "—"}
+      <TableCell className="text-right font-mono text-xs max-nav:hidden">
+        {workflow.vus ?? "—"}
       </TableCell>
-      <TableCell className="text-right font-mono text-xs">
+      <TableCell className="whitespace-nowrap text-right text-xs max-nav:hidden">
+        {workflowRateLabel(workflow) || "—"}
+      </TableCell>
+      <TableCell className="text-right font-mono text-xs max-nav:hidden">
         {workflow.duration_sec ? `${workflow.duration_sec}s` : "—"}
       </TableCell>
-      <TableCell className="font-mono text-xs">
+      <TableCell className="font-mono text-xs max-nav:hidden">
         {workflow.dataset_id ?? <span className="text-muted-foreground">default</span>}
       </TableCell>
       <TableCell
-        className="font-mono text-xs"
+        className="font-mono text-xs max-nav:hidden"
         title={workflow.zeus_run_id ?? workflow.zeus_attack_id}
       >
         {workflow.zeus_run_id
@@ -609,4 +611,25 @@ function FailureReason({ reason, runId }: { reason?: string; runId?: string }) {
     run.data?.reason ??
     (run.isLoading ? "…" : "reason unavailable — zeus may have restarted (its state is in-memory)");
   return <p className="mt-1 text-sm text-status-down">{text}</p>;
+}
+
+/** The page's shape while the phase loads: header, four tiles and a panel. */
+function PhaseDetailSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading phase" className="space-y-5">
+      <div className="grid gap-2">
+        <Skeleton width={220} height={20} />
+        <Skeleton width={160} height={12} />
+      </div>
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {["requests", "errors", "p99", "drivers"].map((k) => (
+          <div key={k} className="grid gap-2 rounded-lg border border-border bg-card p-4">
+            <Skeleton width={72} height={10} />
+            <Skeleton width={96} height={24} />
+          </div>
+        ))}
+      </div>
+      <Skeleton height={120} />
+    </div>
+  );
 }

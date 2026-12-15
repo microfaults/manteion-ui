@@ -1,22 +1,23 @@
-import { Topbar } from "@/components/layout/topbar";
-import { ObservabilityCard } from "@/components/observability-card";
+import { ServiceRow } from "@/components/experiments/service-row";
+import { PageHeader } from "@/components/layout/topbar";
+import { GrafanaButton } from "@/components/observability/grafana-button";
 import { MetricRangeSelector } from "@/components/observability/metric-range-selector";
 import { PrometheusErrorBanner } from "@/components/observability/prometheus-error-banner";
+import { SparklineTile } from "@/components/sparkline-tile";
 import { StatCard } from "@/components/stat-card";
-import { StatusDot } from "@/components/status-dot";
+import { StatusPill } from "@/components/status-pill";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { DataTable, type DataTableColumn } from "@/components/ui/data-table";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Link as RouterLink } from "@/components/ui/link";
+import { Skeleton } from "@/components/ui/skeleton";
 import { experimentsApi, faultsApi, rulesApi, servicesApi } from "@/lib/api";
 import { ApiError } from "@/lib/api/client";
+import { IS_MOCK } from "@/lib/env";
+import { ENV_NAME } from "@/lib/environment";
 import { bucketFaultRules, faultBucketsLabel } from "@/lib/fault-categorize";
-import { grafanaDashboardUrl } from "@/lib/grafana";
+import { type GrafanaMetric, grafanaBaseUrl, grafanaDashboardUrl } from "@/lib/grafana";
 import {
   type TimeSeriesPoint,
   fetchDashboardPrometheusBundle,
@@ -25,10 +26,22 @@ import {
 import { specLookup } from "@/lib/rule-target";
 import { type ServiceHealth, summarizeServiceHealth } from "@/lib/service-health";
 import { buildServicesPanelRows, formatVersion } from "@/lib/service-panel";
-import { formatDurationMs, formatFinite, formatRelative } from "@/lib/utils";
-import { ACTIVE_PHASE_STATUSES, type ExperimentStatus, TERMINAL_PHASE_STATUSES } from "@/types/api";
+import { experimentStatusPill } from "@/lib/status-kinds";
+import {
+  formatDurationMs,
+  formatLatencyMs,
+  formatPercent,
+  formatRelative,
+  plural,
+} from "@/lib/utils";
+import {
+  ACTIVE_PHASE_STATUSES,
+  type Experiment,
+  type ExperimentStatus,
+  TERMINAL_PHASE_STATUSES,
+} from "@/types/api";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link, createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
 export const Route = createFileRoute("/dashboard")({
@@ -101,7 +114,7 @@ function DashboardPage() {
     runningExps.length > 0 ? runningExps.map((e) => e.name).join(" · ") : "none running";
   const nextQueued = plannedExps[0]?.name;
 
-  const grafanaBase = import.meta.env.VITE_GRAFANA_URL as string | undefined;
+  const grafanaBase = grafanaBaseUrl();
 
   const servicesPanel = useMemo(
     () =>
@@ -124,13 +137,18 @@ function DashboardPage() {
     ],
   );
 
-  const rangeLabel = `last ${chartRangeMin}m`;
+  const rangeLabel = `last ${chartRangeMin === 60 ? "1h" : `${chartRangeMin}m`}`;
+  const recentRows = useMemo(
+    () => (experiments.data ?? []).slice(0, 8).map(toRecentRow),
+    [experiments.data],
+  );
+  const bundle = dashboardMetrics.data;
 
   return (
     <>
-      <Topbar breadcrumbs={["Dashboard"]} />
+      <PageHeader title="Dashboard" />
 
-      <div className="flex-1 overflow-y-auto px-6 py-6">
+      <div className="relative flex-1 overflow-y-auto px-6 py-6">
         <p className="-mt-2 mb-6 max-w-2xl text-sm text-muted-foreground">
           Platform health at a glance — services, active experiments, active faults.
         </p>
@@ -138,6 +156,7 @@ function DashboardPage() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
           <StatCard
             label="Failing services"
+            simulated={IS_MOCK}
             value={serviceHealth.failing}
             footer={serviceHealthFooter(
               instances.isLoading,
@@ -148,16 +167,19 @@ function DashboardPage() {
           />
           <StatCard
             label="Active experiments"
+            simulated={IS_MOCK}
             value={activeExperiments}
             footer={experiments.data ? runningNames : "—"}
           />
           <StatCard
             label="Experiments queued"
+            simulated={IS_MOCK}
             value={queuedExperiments}
             footer={nextQueued ? `next: ${nextQueued}` : "—"}
           />
           <StatCard
             label="Active faults"
+            simulated={IS_MOCK}
             value={activeFaults}
             footer={faultBucketsLabel(faultBuckets)}
           />
@@ -166,22 +188,24 @@ function DashboardPage() {
         <section className="mt-6">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <h2 className="text-xl font-semibold">Live observability</h2>
-              <p className="text-sm text-muted-foreground">
-                Grafana panels: online-boutique namespace
+              <h2 className="text-heading">{IS_MOCK ? "Observability" : "Live observability"}</h2>
+              <p className="text-small text-muted-foreground">
+                {IS_MOCK ? `${ENV_NAME} namespace` : `Prometheus · ${ENV_NAME} namespace`}
               </p>
             </div>
             <MetricRangeSelector
               value={chartRangeMin === 60 ? "1h" : `${chartRangeMin}m`}
+              options={RANGE_OPTIONS}
               live={chartsLive}
+              showLive={!IS_MOCK}
               onChange={(token) => {
                 setChartRangeMin(RANGE_MIN_BY_TOKEN[token] ?? 30);
                 setChartsLive(false);
               }}
-              onLive={() => setChartsLive(true)}
+              onLive={() => setChartsLive((v) => !v)}
             />
           </div>
-          {dashboardMetrics.isError ? (
+          {!IS_MOCK && dashboardMetrics.isError ? (
             <div className="mt-3">
               <PrometheusErrorBanner
                 message={`Prometheus unreachable or query failed: ${prometheusErrorMessage(
@@ -192,188 +216,160 @@ function DashboardPage() {
             </div>
           ) : null}
           <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <ObservabilityCard
-              title="Requests / sec"
-              subtitle={`platform total · ${rangeLabel}`}
-              value={formatPlatformRps(dashboardMetrics.data?.requestRate)}
-              trend={dashboardMetrics.data?.requestRateRange}
-              color="blue"
-              grafanaUrl={grafanaDashboardUrl(grafanaBase, "requests-sec")}
-            />
-            <ObservabilityCard
-              title="p99 latency"
-              subtitle={`checkout workflow · ${rangeLabel}`}
-              value={formatFinite(dashboardMetrics.data?.p99Latency, (v) => `${Math.round(v)} ms`)}
-              trend={dashboardMetrics.data?.p99LatencyRange}
-              color="red"
-              grafanaUrl={grafanaDashboardUrl(grafanaBase, "p99-latency")}
-            />
-            <ObservabilityCard
-              title="Error rate"
-              subtitle={`OTel span errors + HTTP 4xx/5xx · ${rangeLabel}`}
-              value={formatFinite(dashboardMetrics.data?.errorRate, (v) => `${v.toFixed(2)}%`)}
-              valueHint={trendQualifier(dashboardMetrics.data?.errorRateRange, "stable", "spiky")}
-              trend={dashboardMetrics.data?.errorRateRange}
-              trendClassName="bg-muted-foreground"
-              grafanaUrl={grafanaDashboardUrl(grafanaBase, "error-rate")}
-            />
-            <ObservabilityCard
-              title="Cache-box hit rate"
-              subtitle={`cache-box replay · all services · ${rangeLabel}`}
-              value={formatFinite(dashboardMetrics.data?.cacheHitRate, (v) => `${v.toFixed(1)}%`)}
-              valueHint={trendQualifier(
-                dashboardMetrics.data?.cacheHitRateRange,
-                "active",
-                "variable",
-              )}
-              trend={dashboardMetrics.data?.cacheHitRateRange}
-              color="blue"
-              grafanaUrl={grafanaDashboardUrl(grafanaBase, "cache-hit-rate")}
-            />
+            {(
+              [
+                {
+                  label: "Request rate",
+                  metric: "requests-sec",
+                  value: bundle?.requestRate,
+                  range: bundle?.requestRateRange,
+                  render: (v: number) => ({ value: formatPlatformRate(v), unit: "req/s" }),
+                  series: 1,
+                  footer: `platform total · ${rangeLabel}`,
+                },
+                {
+                  label: "p99 latency",
+                  metric: "p99-latency",
+                  value: bundle?.p99Latency,
+                  range: bundle?.p99LatencyRange,
+                  render: (v: number) => formatLatencyMs(v),
+                  series: 2,
+                  footer: `checkout workflow · ${rangeLabel}`,
+                },
+                {
+                  label: "Error rate",
+                  metric: "error-rate",
+                  value: bundle?.errorRate,
+                  range: bundle?.errorRateRange,
+                  render: (v: number) => ({ value: formatPercent(v) }),
+                  series: 4,
+                  footer: `platform total · ${rangeLabel}`,
+                },
+                {
+                  label: "Cache-box hit rate",
+                  metric: "cache-hit-rate",
+                  value: bundle?.cacheHitRate,
+                  range: bundle?.cacheHitRateRange,
+                  render: (v: number) => ({ value: formatPercent(v) }),
+                  series: 1,
+                  footer: `all services · ${rangeLabel}`,
+                },
+              ] as const satisfies readonly TileSpec[]
+            ).map((t) => {
+              const has = t.value != null && Number.isFinite(t.value);
+              const shown: { value: string; unit?: string } | undefined = has
+                ? t.render(t.value as number)
+                : undefined;
+              const href = grafanaBase ? grafanaDashboardUrl(grafanaBase, t.metric) : undefined;
+              return (
+                <SparklineTile
+                  key={t.metric}
+                  label={t.label}
+                  value={shown?.value}
+                  unit={shown?.unit}
+                  data={trendValues(t.range)}
+                  series={t.series}
+                  footer={t.footer}
+                  loading={dashboardMetrics.isPending}
+                  empty={!dashboardMetrics.isPending && !has}
+                  simulated={IS_MOCK}
+                  action={href ? <GrafanaButton href={href} /> : null}
+                />
+              );
+            })}
           </div>
         </section>
 
-        <div className="mt-6 grid grid-cols-1 gap-4 xl:grid-cols-3">
-          <Card className="xl:col-span-2">
-            <CardHeader className="flex-row items-end justify-between">
-              <div>
-                <CardTitle className="text-base">Recent experiments</CardTitle>
-                <p className="text-xs text-muted-foreground">Last 7 days</p>
-              </div>
-              <Link to="/experiments" className="text-sm text-primary hover:underline">
-                View all →
-              </Link>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Experiment</TableHead>
-                    <TableHead>Workflows</TableHead>
-                    <TableHead>Phase</TableHead>
-                    <TableHead>Started</TableHead>
-                    <TableHead>Duration</TableHead>
-                    <TableHead className="text-right">Progress</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {experiments.isLoading ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-muted-foreground">
-                        Loading…
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                  {experiments.isError ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-muted-foreground">
-                        {experimentsLoadErrorMessage(experiments.error)}
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                  {experiments.data?.slice(0, 8).map((e) => {
-                    // The phase in flight, else the last one in plan order.
-                    const currentPhase =
-                      e.phases.find((p) => ACTIVE_PHASE_STATUSES.has(p.status)) ??
-                      e.phases[e.phases.length - 1];
-                    const durationMs =
-                      e.started_at && e.completed_at
-                        ? new Date(e.completed_at).getTime() - new Date(e.started_at).getTime()
-                        : null;
-                    const donePhases = e.phases.filter((p) =>
-                      TERMINAL_PHASE_STATUSES.has(p.status),
-                    );
-                    const progress = e.phases.length
-                      ? `${donePhases.length}/${e.phases.length}`
-                      : "—";
-                    const workflowIds = experimentsApi.workflowIdsForExperiment(e);
-                    const wf = workflowIds.length > 0 ? `${workflowIds.length}` : "—";
-                    const { dotStatus, label } = experimentStatusPresentation(e.status);
-                    return (
-                      <TableRow key={e.id}>
-                        <TableCell className="font-medium">{e.name}</TableCell>
-                        <TableCell className="font-mono text-xs">{wf}</TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {currentPhase?.name ?? "—"}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {formatRelative(e.started_at)}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">
-                          {formatDurationMs(durationMs)}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs">{progress}</TableCell>
-                        <TableCell>
-                          <StatusDot status={dotStatus} label={label} />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+        {/* Side by side only from 1760px: the recent-experiments table needs
+            about 880px for all seven columns, Status included. */}
+        <div className="mt-6 grid grid-cols-1 gap-4 min-[1760px]:grid-cols-3">
+          <section aria-labelledby="recent-experiments" className="min-w-0 min-[1760px]:col-span-2">
+            <div className="mb-3 flex items-center gap-2">
+              <h2 id="recent-experiments" className="text-heading">
+                Recent experiments
+              </h2>
+              {IS_MOCK ? <Badge variant="simulated" /> : null}
+              <RouterLink variant="standalone" arrow to="/experiments" className="ml-auto">
+                View all
+              </RouterLink>
+            </div>
+            <DataTable
+              caption="Recent experiments"
+              columns={RECENT_COLUMNS}
+              rows={recentRows}
+              loading={experiments.isLoading}
+              skeletonRows={3}
+              empty={
+                experiments.isError ? (
+                  <EmptyState
+                    kind="error"
+                    compact
+                    title="Couldn't load experiments"
+                    description={experimentsLoadErrorMessage(experiments.error)}
+                  />
+                ) : (
+                  <EmptyState compact title="No experiments yet." />
+                )
+              }
+            />
+          </section>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                Services{" "}
-                <span className="font-normal text-muted-foreground">
-                  · {servicesPanel.total} total
+          <Card className="min-w-0">
+            <CardHeader className="gap-1">
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-heading">Services</CardTitle>
+                <span className="text-small text-muted-foreground">
+                  {plural(servicesPanel.total, "service")}
                 </span>
-              </CardTitle>
-              <p className="text-xs text-muted-foreground">
-                SDK registrations from manteion (grouped by service), plus any other{" "}
-                <code className="font-mono">service_name</code> seen in Prometheus{" "}
-                <code className="font-mono">calls_total</code> (traffic-only rows show as unknown
-                until they register).
-              </p>
+                {IS_MOCK ? <Badge variant="simulated" /> : null}
+                <RouterLink variant="standalone" arrow to="/services" className="ml-auto">
+                  View all
+                </RouterLink>
+              </div>
+              {IS_MOCK ? null : (
+                <p className="text-xs text-muted-foreground">
+                  SDK registrations from manteion (grouped by service), plus any other{" "}
+                  <code className="font-mono">service_name</code> seen in Prometheus{" "}
+                  <code className="font-mono">calls_total</code> (traffic-only rows show as unknown
+                  until they register).
+                </p>
+              )}
             </CardHeader>
-            <CardContent className="max-h-[28rem] space-y-0 overflow-y-auto pr-1">
-              {instances.isLoading ? (
-                <p className="text-xs text-muted-foreground">Loading SDK instances…</p>
-              ) : null}
-              {servicesPanel.rows.length > 0 ? (
-                <ul className="divide-y divide-border">
-                  {servicesPanel.rows.map((row) => (
-                    <li
-                      key={row.key}
-                      className="flex items-center justify-between gap-3 py-2.5 first:pt-0"
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate font-mono font-medium">{row.name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {row.source === "sdk" ? (
-                            <>
-                              {row.instanceCount > 1 ? `${row.instanceCount} pods · ` : ""}
-                              {row.version === "mixed"
-                                ? "mixed versions"
-                                : row.version
-                                  ? formatVersion(row.version)
-                                  : "v?"}
-                            </>
-                          ) : (
-                            <>Prometheus traffic only (no SDK registration)</>
-                          )}
-                        </div>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="text-[11px] tabular-nums text-muted-foreground">
-                          {row.hint}
-                        </span>
-                        <StatusDot status={row.dotStatus} />
-                      </div>
+            <CardContent className="relative max-h-[28rem] space-y-0 overflow-y-auto px-3 pr-1">
+              {instances.isLoading ||
+              (servicesPanel.rows.length === 0 && servicesFromMetrics.isLoading) ? (
+                <ul aria-busy="true" aria-label="Loading services">
+                  {[0, 1, 2, 3].map((i) => (
+                    <li key={i} className="flex items-center gap-3 px-3 py-3">
+                      <Skeleton width={14} height={14} />
+                      <Skeleton width={`${50 + ((i * 13) % 30)}%`} height={12} />
                     </li>
                   ))}
                 </ul>
               ) : null}
-              {!instances.isLoading && servicesFromMetrics.isLoading ? (
-                <p className="text-xs text-muted-foreground">
-                  {(instances.data?.length ?? 0) === 0
-                    ? "Loading services from metrics…"
-                    : "Loading Prometheus service names to merge…"}
-                </p>
+              {servicesPanel.rows.length > 0 ? (
+                <ul aria-label="Services">
+                  {servicesPanel.rows.map((row) => (
+                    <li key={row.key}>
+                      <ServiceRow
+                        name={row.name}
+                        status={row.dotStatus}
+                        hint={row.hint}
+                        subtitle={
+                          row.source === "sdk"
+                            ? `${row.instanceCount > 1 ? `${row.instanceCount} pods · ` : ""}${
+                                row.version === "mixed"
+                                  ? "mixed versions"
+                                  : row.version
+                                    ? formatVersion(row.version)
+                                    : "v?"
+                              }`
+                            : "Prometheus traffic only (no SDK registration)"
+                        }
+                      />
+                    </li>
+                  ))}
+                </ul>
               ) : null}
               {servicesPanel.rows.length === 0 &&
               !instances.isLoading &&
@@ -390,6 +386,23 @@ function DashboardPage() {
       </div>
     </>
   );
+}
+
+/** The ranges the metrics bundle has queries for (no 6h). */
+const RANGE_OPTIONS = ["5m", "15m", "30m", "1h"] as const;
+
+interface TileSpec {
+  label: string;
+  metric: GrafanaMetric;
+  value: number | undefined;
+  range: TimeSeriesPoint[] | undefined;
+  render: (v: number) => { value: string; unit?: string };
+  series: 1 | 2 | 4;
+  footer: string;
+}
+
+function trendValues(range: TimeSeriesPoint[] | undefined): number[] {
+  return (range ?? []).map((p) => p.value);
 }
 
 /** Range tokens rendered by MetricRangeSelector → minutes for the metrics bundle. */
@@ -414,25 +427,78 @@ function serviceHealthFooter(
   return `${parts.join(" · ")} of ${health.services} services`;
 }
 
-function experimentStatusPresentation(status: ExperimentStatus): {
-  dotStatus: "healthy" | "degraded" | "down" | "unknown" | "complete" | "stopped";
-  label: string;
-} {
-  switch (status) {
-    case "running":
-      return { dotStatus: "healthy", label: "running" };
-    case "planned":
-      return { dotStatus: "degraded", label: "planned" };
-    case "completed":
-      return { dotStatus: "complete", label: "complete" };
-    case "failed":
-      return { dotStatus: "down", label: "failed" };
-    case "cancelled":
-      return { dotStatus: "stopped", label: "stopped" };
-    default:
-      return { dotStatus: "unknown", label: String(status) };
-  }
+interface RecentRow {
+  id: string;
+  name: string;
+  workflows: string;
+  phase: string;
+  started: string;
+  startedAt: number;
+  duration: string;
+  progress: string;
+  status: ExperimentStatus;
 }
+
+function toRecentRow(e: Experiment): RecentRow {
+  // The phase in flight, else the last one in plan order.
+  const currentPhase =
+    e.phases.find((p) => ACTIVE_PHASE_STATUSES.has(p.status)) ?? e.phases[e.phases.length - 1];
+  const durationMs =
+    e.started_at && e.completed_at
+      ? new Date(e.completed_at).getTime() - new Date(e.started_at).getTime()
+      : null;
+  const done = e.phases.filter((p) => TERMINAL_PHASE_STATUSES.has(p.status)).length;
+  const workflowIds = experimentsApi.workflowIdsForExperiment(e);
+  return {
+    id: e.id,
+    name: e.name,
+    workflows: workflowIds.length > 0 ? String(workflowIds.length) : "—",
+    phase: currentPhase?.name ?? "—",
+    started: formatRelative(e.started_at),
+    startedAt: e.started_at ? Date.parse(e.started_at) : 0,
+    duration: formatDurationMs(durationMs),
+    progress: e.phases.length ? `${done}/${e.phases.length}` : "—",
+    status: e.status,
+  };
+}
+
+const RECENT_COLUMNS: readonly DataTableColumn<RecentRow>[] = [
+  {
+    key: "name",
+    header: "Experiment",
+    render: (r) => (
+      <RouterLink
+        to="/experiments/$experimentId"
+        params={{ experimentId: r.id }}
+        className="font-medium text-foreground no-underline hover:underline"
+      >
+        {r.name}
+      </RouterLink>
+    ),
+  },
+  { key: "workflows", header: "Workflows", mono: true, numeric: true, hideBelow: "split" },
+  {
+    key: "phase",
+    header: "Phase",
+    mono: true,
+    hideBelow: "nav",
+    // A long phase name is cut, with the whole name in its title, so Status
+    // always stays in view.
+    render: (r) => (
+      <span className="block max-w-[12rem] truncate" title={r.phase}>
+        {r.phase}
+      </span>
+    ),
+  },
+  { key: "started", header: "Started", muted: true, hideBelow: "nav" },
+  { key: "duration", header: "Duration", mono: true, hideBelow: "split" },
+  { key: "progress", header: "Progress", mono: true, numeric: true, hideBelow: "nav" },
+  {
+    key: "status",
+    header: "Status",
+    render: (r) => <StatusPill {...experimentStatusPill(r.status)} variant="plain" />,
+  },
+];
 
 function experimentsLoadErrorMessage(err: unknown): string {
   if (err instanceof ApiError && err.status === 404) {
@@ -444,12 +510,12 @@ function experimentsLoadErrorMessage(err: unknown): string {
   return "Could not load experiments from manteion.";
 }
 
-/** Span-metric totals are often under 10 for manual browsing; avoid rounding away signal. */
-function formatPlatformRps(r: number | undefined): string {
-  const x = r ?? 0;
-  if (!Number.isFinite(x) || x <= 0) return "0 RPS";
-  if (x < 10) return `${x.toFixed(1)} RPS`;
-  return `${Math.round(x)} RPS`;
+/** Span-metric totals are often under 10 for manual browsing; avoid rounding
+ *  away signal. The unit (req/s) is printed beside the value. */
+function formatPlatformRate(r: number): string {
+  if (r <= 0) return "0";
+  if (r < 10) return r.toFixed(1);
+  return String(Math.round(r));
 }
 
 function prometheusErrorMessage(err: unknown): string {
@@ -460,18 +526,4 @@ function prometheusErrorMessage(err: unknown): string {
   if (err instanceof Error && err.name === "AbortError") return "query was cancelled";
   if (err instanceof Error) return err.message;
   return String(err);
-}
-
-function trendQualifier(
-  trend: TimeSeriesPoint[] | undefined,
-  flatWord: string,
-  varyWord: string,
-): string | undefined {
-  if (!trend?.length || trend.length < 2) return flatWord;
-  const vals = trend.map((p) => p.value);
-  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
-  if (mean === 0) return flatWord;
-  const variance = vals.reduce((acc, v) => acc + (v - mean) ** 2, 0) / vals.length;
-  const cv = Math.sqrt(variance) / Math.abs(mean);
-  return cv < 0.2 ? flatWord : varyWord;
 }

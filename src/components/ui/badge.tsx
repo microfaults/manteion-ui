@@ -1,59 +1,79 @@
 import { type VariantProps, cva } from "class-variance-authority";
+import type { LucideIcon } from "lucide-react";
 import type * as React from "react";
 
+import { StatusPill } from "@/components/status-pill";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex h-5 items-center gap-1 whitespace-nowrap rounded-sm border border-transparent px-1.5 align-middle text-small font-medium [&_svg]:size-3 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive:
-          "border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80",
-        outline: "text-foreground",
-        "status-healthy": "border-status-healthy/30 bg-status-healthy/15 text-status-healthy",
-        "status-degraded": "border-status-degraded/30 bg-status-degraded/15 text-status-degraded",
-        "status-down": "border-status-down/30 bg-status-down/15 text-status-down",
+        neutral: "bg-muted text-foreground",
+        outline: "border-border-strong text-muted-foreground",
+        primary: "bg-primary-muted text-primary",
+        destructive: "bg-destructive-muted text-destructive",
+        count:
+          "min-w-5 justify-center rounded-full bg-muted px-1 font-mono text-[11px] font-medium leading-4 text-muted-foreground",
+        simulated: "border-border-strong text-muted-foreground",
+        // shadcn's names, kept for call sites: default is primary,
+        // secondary is neutral.
+        default: "bg-primary-muted text-primary",
+        secondary: "bg-muted text-foreground",
+      },
+      mono: {
+        true: "font-mono text-[11px]",
+        false: "",
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: "neutral",
+      mono: false,
     },
   },
 );
 
-/** Per-variant fill for the optional leading dot; non-status variants inherit currentColor. */
-const dotVariants: Partial<
-  Record<NonNullable<VariantProps<typeof badgeVariants>["variant"]>, string>
-> = {
-  "status-healthy": "bg-status-healthy",
-  "status-degraded": "bg-status-degraded",
-  "status-down": "bg-status-down",
-};
+type StatusVariant = "status-healthy" | "status-degraded" | "status-down" | "status-unknown";
 
-export interface BadgeProps
-  extends React.HTMLAttributes<HTMLSpanElement>,
-    VariantProps<typeof badgeVariants> {
-  /** Render a leading filled dot (auto-colored for status variants). */
-  dot?: boolean;
+const STATUS_KIND = {
+  "status-healthy": "healthy",
+  "status-degraded": "degraded",
+  "status-down": "down",
+  "status-unknown": "unknown",
+} as const;
+
+type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>["variant"]> | StatusVariant;
+
+export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  variant?: BadgeVariant | null;
+  /** For values and ids. */
+  mono?: boolean;
+  /** A 12px icon before the text. */
+  icon?: LucideIcon;
 }
 
-function Badge({ className, variant, dot, children, ...props }: BadgeProps) {
+function isStatus(variant: BadgeProps["variant"]): variant is StatusVariant {
+  return variant != null && variant in STATUS_KIND;
+}
+
+/** Short text, read in place. Status variants render a StatusPill: glyph and
+ *  word. */
+function Badge({ className, variant, mono, icon: Icon, children, ...props }: BadgeProps) {
+  if (isStatus(variant)) {
+    return (
+      <StatusPill
+        {...props}
+        kind={STATUS_KIND[variant]}
+        label={children ?? undefined}
+        className={className}
+      />
+    );
+  }
   return (
-    <span className={cn(badgeVariants({ variant }), className)} {...props}>
-      {dot ? (
-        <span
-          aria-hidden
-          className={cn(
-            "inline-block size-1.5 shrink-0 rounded-full",
-            (variant && dotVariants[variant]) ?? "bg-current",
-          )}
-        />
-      ) : null}
-      {children}
+    <span className={cn(badgeVariants({ variant, mono }), className)} {...props}>
+      {Icon ? <Icon aria-hidden="true" /> : null}
+      {children ?? (variant === "simulated" ? "Simulated" : null)}
     </span>
   );
 }

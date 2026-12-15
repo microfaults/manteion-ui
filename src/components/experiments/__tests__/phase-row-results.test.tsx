@@ -29,6 +29,37 @@ const METRICS: PhaseMetrics = {
   error_rate: 0.0021,
 };
 
+describe("MetricsGrid units", () => {
+  beforeEach(() => {
+    env.isMock = false;
+  });
+
+  it("names the rate Rate in whole req/s, never RPS", () => {
+    render(<MetricsGrid metrics={{ ...METRICS, rps: 817 / 120 }} />);
+    expect(screen.getByText("Rate")).toBeTruthy();
+    expect(screen.getByText("7 req/s")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/rps/i);
+  });
+
+  it("prints errors with the one percent format", () => {
+    render(<MetricsGrid metrics={{ ...METRICS, error_rate: 0.0143 }} />);
+    expect(screen.getByText("1.4%")).toBeTruthy();
+    expect(screen.queryByText("1.43%")).toBeNull();
+  });
+
+  it("signs a faster phase with a true minus, in the healthy colour", () => {
+    render(<MetricsGrid metrics={{ ...METRICS, p99_us: 37_000 }} baselineP99Us={100_000} />);
+    const delta = screen.getByText("\u221263% vs baseline");
+    expect(delta.textContent).not.toContain("-");
+    expect(delta.className).toContain("text-status-healthy");
+  });
+
+  it("colours a slower phase as down", () => {
+    render(<MetricsGrid metrics={{ ...METRICS, p99_us: 125_000 }} baselineP99Us={100_000} />);
+    expect(screen.getByText("+25% vs baseline").className).toContain("text-status-down");
+  });
+});
+
 describe("MetricsGrid synthetic label", () => {
   beforeEach(() => {
     env.isMock = true;
@@ -100,7 +131,7 @@ describe("MetricsGrid on the sample run", () => {
 
   it("tags an unmodified run recorded and shows the recorded p99 to one decimal", () => {
     runSample();
-    const expected = ["39.5ms", "366.3ms", "14.6ms"];
+    const expected = ["39.5 ms", "366.3 ms", "14.6 ms"];
     samplePhaseIds.forEach((phaseId, i) => {
       const { unmount } = renderPhase(phaseId);
       expect(screen.getByText("recorded").getAttribute("title")).toBe(RECORDED_TITLE);
@@ -126,7 +157,7 @@ describe("MetricsGrid on the sample run", () => {
       const { unmount } = renderPhase(phaseId);
       expect(screen.getByText("synthetic")).toBeTruthy();
       expect(screen.queryByText("recorded")).toBeNull();
-      expect(screen.queryByText("39.5ms")).toBeNull();
+      expect(screen.queryByText("39.5 ms")).toBeNull();
       unmount();
     }
   });

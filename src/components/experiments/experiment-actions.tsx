@@ -8,7 +8,7 @@
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Select } from "@/components/ui/select";
 import { experimentsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import type { ExperimentFinalStatus } from "@/lib/api/experiments";
@@ -125,7 +125,7 @@ export function ExperimentActions({ experiment, rules, onDeleted }: ExperimentAc
         }
       >
         {disabledAttached.length > 0 ? (
-          <div className="rounded-md border border-status-degraded/30 bg-status-degraded/10 p-3 text-xs">
+          <div className="rounded-md border border-status-degraded/30 bg-status-degraded-muted p-3 text-xs">
             <p className="font-medium text-status-degraded">
               {disabledAttached.length} attached rule{disabledAttached.length > 1 ? "s are" : " is"}{" "}
               disabled and will be skipped:
@@ -165,9 +165,10 @@ export function ExperimentActions({ experiment, rules, onDeleted }: ExperimentAc
       >
         <div className="flex items-center gap-2 text-xs">
           <Label htmlFor="stop-final-status">Final status</Label>
-          <NativeSelect
+          <Select
             id="stop-final-status"
-            className="h-8 w-36 text-xs"
+            size="sm"
+            className="w-36"
             value={stopStatus}
             onChange={(e) => setStopStatus(e.target.value as ExperimentFinalStatus)}
             options={["completed", "failed", "cancelled"]}

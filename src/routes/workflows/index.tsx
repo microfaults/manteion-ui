@@ -1,4 +1,4 @@
-import { Topbar } from "@/components/layout/topbar";
+import { PageHeader } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -73,9 +73,9 @@ function WorkflowsPage() {
 
   return (
     <>
-      <Topbar
-        breadcrumbs={["online-boutique", "Workflows"]}
-        action={
+      <PageHeader
+        title="Workflows"
+        actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="size-4" />
             New workflow
@@ -83,12 +83,9 @@ function WorkflowsPage() {
         }
       />
       <div className="flex-1 overflow-y-auto px-6 py-6">
-        <div className="mb-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Workflows</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            DSL v2 workflow definitions for load generation.
-          </p>
-        </div>
+        <p className="mb-1 text-sm text-muted-foreground">
+          DSL v2 workflow definitions for load generation.
+        </p>
 
         <div className="mb-4 mt-6 flex max-w-md items-center gap-2">
           <div className="relative w-full">
@@ -138,7 +135,7 @@ function WorkflowCard({ workflow }: { workflow: WorkflowSummary }) {
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="truncate font-mono text-sm font-semibold">{workflow.name}</div>
-              <div className="mt-0.5 text-[11px] text-muted-foreground">
+              <div className="mt-0.5 text-[11px] leading-normal text-muted-foreground">
                 {workflow.version} · {requestCount} request {requestCount === 1 ? "node" : "nodes"}
               </div>
             </div>
@@ -147,12 +144,12 @@ function WorkflowCard({ workflow }: { workflow: WorkflowSummary }) {
 
           <div className="flex flex-wrap gap-1">
             {visibleTargets.map((t) => (
-              <Badge key={t} variant="secondary" className="font-mono text-[10px]">
+              <Badge key={t} variant="secondary" className="font-mono text-[10px] leading-normal">
                 {t}
               </Badge>
             ))}
             {extra > 0 ? (
-              <Badge variant="secondary" className="font-mono text-[10px]">
+              <Badge variant="secondary" className="font-mono text-[10px] leading-normal">
                 +{extra}
               </Badge>
             ) : null}
@@ -160,9 +157,7 @@ function WorkflowCard({ workflow }: { workflow: WorkflowSummary }) {
 
           <div className="mt-auto flex items-end justify-between text-xs">
             <div>
-              <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                est. RPS/VU
-              </div>
+              <div className="text-[10px] text-muted-foreground">est. req/s per VU</div>
               <div className="font-mono text-base font-semibold tabular-nums">
                 {workflow.estRpsPerVu.toFixed(1)}
               </div>
@@ -451,7 +446,7 @@ function NewWorkflowDialog({
                               </span>
                               {depRows.length > 0 ? (
                                 <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
-                                  <span className="opacity-70">requires</span>
+                                  <span>requires</span>
                                   {depRows.map((d) => (
                                     <span
                                       key={d.id}
@@ -530,7 +525,7 @@ function NewWorkflowDialog({
                               <span className="w-5 shrink-0 text-center font-mono text-[10px] text-muted-foreground tabular-nums">
                                 {i + 1}
                               </span>
-                              <span className="inline-flex h-4 shrink-0 items-center gap-0.5 rounded bg-chart-5/15 px-1 font-mono text-[10px] font-semibold text-chart-5">
+                              <span className="inline-flex h-4 shrink-0 items-center gap-0.5 rounded px-1 font-mono text-[10px] font-semibold text-chart-5">
                                 <GitFork className="size-2.5" />
                                 PARALLEL · {step.children.length}
                               </span>
@@ -758,7 +753,7 @@ function LeafRowBody({
   }
   return (
     <>
-      <span className="inline-flex h-4 shrink-0 items-center gap-0.5 rounded bg-chart-4/15 px-1 font-mono text-[10px] font-semibold text-chart-4">
+      <span className="inline-flex h-4 shrink-0 items-center gap-0.5 rounded px-1 font-mono text-[10px] font-semibold text-chart-4">
         <Timer className="size-2.5" />
         DELAY
       </span>
@@ -800,9 +795,7 @@ function OptionalControls({
         onClick={onToggle}
         className={cn(
           "inline-flex items-center gap-0.5 rounded px-1 py-px font-mono text-[10px]",
-          active
-            ? "bg-chart-5/15 text-chart-5"
-            : "text-muted-foreground hover:bg-muted hover:text-foreground",
+          active ? "text-chart-5" : "text-muted-foreground hover:bg-muted hover:text-foreground",
         )}
         title={active ? "Disable optional" : "Make optional (probability gated)"}
         aria-pressed={active}
@@ -829,11 +822,11 @@ function OptionalControls({
 
 function MethodChip({ method }: { method: string }) {
   const palette: Record<string, string> = {
-    GET: "bg-chart-3/15 text-chart-3",
-    POST: "bg-chart-1/15 text-chart-1",
-    PUT: "bg-chart-4/15 text-chart-4",
-    PATCH: "bg-chart-4/15 text-chart-4",
-    DELETE: "bg-chart-2/15 text-chart-2",
+    GET: "text-chart-3",
+    POST: "text-chart-1",
+    PUT: "text-chart-4",
+    PATCH: "text-chart-4",
+    DELETE: "text-chart-2",
   };
   return (
     <span

@@ -71,6 +71,38 @@ export interface TabsBarProps {
 
 type TabsRootProps = React.ComponentPropsWithoutRef<typeof TabsPrimitive.Root>;
 
+const UNDERLINE_TRIGGER =
+  "-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-1 pb-2 pt-1 text-sm font-medium text-muted-foreground ring-offset-background transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-foreground";
+
+/**
+ * The underline tab list on its own, for a page that owns the TabsRoot: the
+ * list goes in PageHeader's tab band and each view in a `TabsContent`, so the
+ * panels get `role="tabpanel"` labelled by their tab. 40px tabs, `space-4`
+ * apart, the selected one in `foreground` on a 2px `primary` bar.
+ */
+function TabsUnderlineList({
+  tabs,
+  label,
+  className,
+}: {
+  tabs: TabItem[];
+  label: string;
+  className?: string;
+}) {
+  return (
+    <TabsPrimitive.List aria-label={label} className={cn("flex h-10 items-end gap-4", className)}>
+      {tabs.map((tab) => (
+        <TabsPrimitive.Trigger key={tab.value} value={tab.value} className={UNDERLINE_TRIGGER}>
+          {tab.label}
+          {tab.badge != null && (
+            <span className="font-mono text-xs text-muted-foreground">{tab.badge}</span>
+          )}
+        </TabsPrimitive.Trigger>
+      ))}
+    </TabsPrimitive.List>
+  );
+}
+
 type TabsProps = TabsRootProps & Partial<TabsBarProps>;
 
 /**
@@ -92,11 +124,7 @@ function Tabs(props: TabsProps) {
     <TabsRoot value={value} defaultValue={defaultValue} onValueChange={onValueChange} style={style}>
       <TabsPrimitive.List className="inline-flex h-9 items-center gap-4 border-b border-border">
         {tabs.map((tab) => (
-          <TabsPrimitive.Trigger
-            key={tab.value}
-            value={tab.value}
-            className="-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-1 pb-2 pt-1 text-sm font-medium text-muted-foreground ring-offset-background transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-foreground"
-          >
+          <TabsPrimitive.Trigger key={tab.value} value={tab.value} className={UNDERLINE_TRIGGER}>
             {tab.label}
             {tab.badge != null && (
               <span className="font-mono text-xs text-muted-foreground">{tab.badge}</span>
@@ -109,4 +137,4 @@ function Tabs(props: TabsProps) {
 }
 Tabs.displayName = "Tabs";
 
-export { Tabs, TabsList, TabsTrigger, TabsContent };
+export { Tabs, TabsRoot, TabsList, TabsTrigger, TabsContent, TabsUnderlineList };

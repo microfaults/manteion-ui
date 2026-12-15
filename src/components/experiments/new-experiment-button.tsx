@@ -1,5 +1,5 @@
 /**
- * Topbar action for the experiments list. Experiments attach load per phase
+ * Page header action for the experiments list. Experiments attach load per phase
  * (every phase row references a workflow_id), so creation is gated on at
  * least one workflow existing — the disabled button always says why.
  */

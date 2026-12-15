@@ -1,22 +1,26 @@
+import { StatusGlyph, type StatusTone } from "@/components/status-glyph";
 import { cn } from "@/lib/utils";
 import type { Rule, SDKInstance } from "@/types/api";
 import { cva } from "class-variance-authority";
 
 // ── Shared pill base ──────────────────────────────────────────────────────────
 
-const pill = cva("inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium", {
-  variants: {
-    color: {
-      green: "border-status-healthy/30 bg-status-healthy/15 text-status-healthy",
-      amber: "border-status-degraded/30 bg-status-degraded/15 text-status-degraded",
-      red: "border-status-down/30 bg-status-down/15 text-status-down",
-      blue: "border-primary/30 bg-primary/15 text-primary",
-      muted: "border-border     bg-muted      text-muted-foreground",
-      outline: "border-border     bg-transparent text-muted-foreground",
+const pill = cva(
+  "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium",
+  {
+    variants: {
+      color: {
+        green: "border-transparent bg-status-healthy-muted text-status-healthy",
+        amber: "border-transparent bg-status-degraded-muted text-status-degraded",
+        red: "border-transparent bg-status-down-muted text-status-down",
+        blue: "border-transparent bg-primary-muted text-primary",
+        muted: "border-border     bg-muted      text-muted-foreground",
+        outline: "border-border     bg-transparent text-muted-foreground",
+      },
     },
+    defaultVariants: { color: "muted" },
   },
-  defaultVariants: { color: "muted" },
-});
+);
 
 // ── StatusBadge ───────────────────────────────────────────────────────────────
 
@@ -28,9 +32,16 @@ const statusColor: Record<NonNullable<Status>, "green" | "amber" | "red"> = {
   dead: "red",
 };
 
+const statusTone: Record<NonNullable<Status>, StatusTone> = {
+  alive: "healthy",
+  stale: "degraded",
+  dead: "down",
+};
+
 export function StatusBadge({ status, className }: { status: Status; className?: string }) {
   return (
     <span className={cn(pill({ color: status ? statusColor[status] : "muted" }), className)}>
+      {status ? <StatusGlyph tone={statusTone[status]} /> : null}
       {status ?? "—"}
     </span>
   );
@@ -50,9 +61,13 @@ const modeColor: Record<Rule["mode"], "blue" | "muted"> = {
   background: "muted",
 };
 
+// leading-normal: the panel rows it sits in set no line-height, so it would
+// otherwise take the body's 20px.
 export function RuleTypeBadge({ rule }: { rule: Rule }) {
   if (rule.action.type === "cachebox") {
-    return <span className={pill({ color: "outline" })}>cache-box</span>;
+    return <span className={cn(pill({ color: "outline" }), "leading-normal")}>cache-box</span>;
   }
-  return <span className={pill({ color: modeColor[rule.mode] })}>{rule.mode}</span>;
+  return (
+    <span className={cn(pill({ color: modeColor[rule.mode] }), "leading-normal")}>{rule.mode}</span>
+  );
 }

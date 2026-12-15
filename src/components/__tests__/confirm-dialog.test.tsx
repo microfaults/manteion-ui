@@ -7,8 +7,9 @@ import { describe, expect, it, vi } from "vitest";
 function Harness({
   pending = false,
   error,
+  warning,
   onConfirm,
-}: { pending?: boolean; error?: string; onConfirm: () => void }) {
+}: { pending?: boolean; error?: string; warning?: string; onConfirm: () => void }) {
   const [open, setOpen] = useState(true);
   return (
     <ConfirmDialog
@@ -19,6 +20,7 @@ function Harness({
       destructive
       pending={pending}
       error={error}
+      warning={warning}
       onConfirm={onConfirm}
       onOpenChange={setOpen}
     />
@@ -26,11 +28,27 @@ function Harness({
 }
 
 describe("ConfirmDialog", () => {
-  it("shows its title and description and moves focus inside", () => {
+  it("is an alertdialog named by its title and described by its description", () => {
     render(<Harness onConfirm={vi.fn()} />);
-    const dialog = screen.getByRole("dialog", { name: "Delete this rule?" });
-    expect(screen.getByText("This cannot be undone.")).toBeTruthy();
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    const dialog = screen.getByRole("alertdialog", {
+      name: "Delete this rule?",
+      description: "This cannot be undone.",
+    });
+    expect(dialog.getAttribute("role")).toBe("alertdialog");
+  });
+
+  it("starts focus on Cancel", () => {
+    render(<Harness onConfirm={vi.fn()} />);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Cancel" }));
+  });
+
+  it("reads its warning as part of its description", () => {
+    render(<Harness warning="3 experiments use this rule." onConfirm={vi.fn()} />);
+    const dialog = screen.getByRole("alertdialog", { name: "Delete this rule?" });
+    const ids = (dialog.getAttribute("aria-describedby") ?? "").split(" ");
+    expect(ids).toHaveLength(2);
+    const texts = ids.map((id) => document.getElementById(id)?.textContent);
+    expect(texts).toEqual(["This cannot be undone.", "3 experiments use this rule."]);
   });
 
   it("calls onConfirm only from its confirm button", async () => {
@@ -49,7 +67,7 @@ describe("ConfirmDialog", () => {
     const onConfirm = vi.fn();
     render(<Harness onConfirm={onConfirm} />);
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
@@ -58,7 +76,7 @@ describe("ConfirmDialog", () => {
     const onConfirm = vi.fn();
     render(<Harness onConfirm={onConfirm} />);
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
@@ -68,7 +86,7 @@ describe("ConfirmDialog", () => {
     unmount();
 
     render(<Harness error="manteion answered 409: rule is attached" onConfirm={vi.fn()} />);
-    const dialog = screen.getByRole("dialog", { name: "Delete this rule?" });
+    const dialog = screen.getByRole("alertdialog", { name: "Delete this rule?" });
     expect(within(dialog).getByRole("alert").textContent).toBe(
       "manteion answered 409: rule is attached",
     );
@@ -76,9 +94,15 @@ describe("ConfirmDialog", () => {
     expect(confirm.disabled).toBe(false);
   });
 
-  it("disables the confirm button while pending", () => {
-    render(<Harness pending onConfirm={vi.fn()} />);
+  it("shows the confirm button busy while pending: focusable, clicks ignored", async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    render(<Harness pending onConfirm={onConfirm} />);
     const confirm = screen.getByRole("button", { name: "Delete rule" }) as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
+    expect(confirm.getAttribute("aria-busy")).toBe("true");
+    expect(confirm.getAttribute("aria-disabled")).toBe("true");
+    expect(confirm.disabled).toBe(false);
+    await user.click(confirm);
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 });

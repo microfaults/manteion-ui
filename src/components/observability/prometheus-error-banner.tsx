@@ -2,7 +2,9 @@
  * PrometheusErrorBanner — inline red banner for "Prometheus / manteion
  * unreachable". Leads with an alert glyph, shows the failure message, and
  * renders an optional fix `hint` (e.g. a port-forward command) as a mono chip.
+ * Operator build only: the public demo never shows it.
  */
+import { IS_MOCK } from "@/lib/env";
 import { AlertTriangle } from "lucide-react";
 
 export interface PrometheusErrorBannerProps {
@@ -17,11 +19,12 @@ export function PrometheusErrorBanner({
   hint,
   style,
 }: PrometheusErrorBannerProps) {
+  if (IS_MOCK) return null;
   return (
     <div
       role="alert"
       style={style}
-      className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+      className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive-muted p-3 text-sm text-destructive"
     >
       <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />
       <div className="min-w-0 space-y-1">

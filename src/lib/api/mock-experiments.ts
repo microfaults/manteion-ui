@@ -8,7 +8,13 @@
  * i.e. persist_cache) → completed, writing results the way harvest.go does at
  * phase end. Only a running phase can be paused, and pausing stops its load.
  * Fixture experiments are static until started or restarted through the API.
+ *
+ * One exception to "a reload resets everything": the sample experiment, once
+ * it completes, is saved to sessionStorage and restored on the next load in
+ * the same browser session, so the run a visitor just watched does not read
+ * "Planned 0/3" after a reload. Restart and delete clear it.
  */
+import { ExperimentSchema, PhaseResultsSchema } from "@/types/api";
 import type {
   CreateExperimentInput,
   CreatePhaseInput,
@@ -47,6 +53,113 @@ const driven = new Set<string>();
 /** Phases whose stored results are the replayed recorded figures. */
 const recorded = new Set<string>();
 let seq = 0;
+
+// ─── The completed sample run, kept for the browser session ────────────
+
+/** sessionStorage key of the completed sample run. Only this engine writes
+ *  it, so an operator build never finds anything there. */
+export const SAMPLE_RUN_STORAGE_KEY = "manteion:sample-run";
+
+interface SavedSampleRun {
+  v: 1;
+  experiment: Experiment;
+  results: Record<string, PhaseResults>;
+  recorded: string[];
+  driven: string[];
+}
+
+function storage(): Storage | null {
+  try {
+    return typeof sessionStorage === "undefined" ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Saves the sample once it has completed. Blocked storage is ignored. */
+function saveSampleRun(e: Experiment): void {
+  if (e.id !== SAMPLE_EXPERIMENT_ID || e.status !== "completed") return;
+  const saved: SavedSampleRun = {
+    v: 1,
+    experiment: cloneExperiment(e),
+    results: Object.fromEntries(
+      e.phases.flatMap((p) => {
+        const r = results.get(p.id);
+        return r ? [[p.id, r] as const] : [];
+      }),
+    ),
+    recorded: e.phases.filter((p) => recorded.has(p.id)).map((p) => p.id),
+    driven: e.phases.filter((p) => driven.has(p.id)).map((p) => p.id),
+  };
+  try {
+    storage()?.setItem(SAMPLE_RUN_STORAGE_KEY, JSON.stringify(saved));
+  } catch {
+    // Storage full or blocked: the run is simply not kept.
+  }
+}
+
+function clearSampleRun(): void {
+  try {
+    storage()?.removeItem(SAMPLE_RUN_STORAGE_KEY);
+  } catch {
+    // Blocked storage holds nothing to clear.
+  }
+}
+
+/** Reads a saved sample back, or null when there is none or it does not fit
+ *  the fixture: another version, another id, a status other than completed,
+ *  other phase ids, or anything that fails the API schemas. Invalid data is
+ *  removed. */
+function readSampleRun(): SavedSampleRun | null {
+  let raw: string | null = null;
+  try {
+    raw = storage()?.getItem(SAMPLE_RUN_STORAGE_KEY) ?? null;
+  } catch {
+    return null;
+  }
+  if (raw == null) return null;
+  try {
+    const data = JSON.parse(raw) as Partial<SavedSampleRun> | null;
+    const fixture = mockExperiments.find((x) => x.id === SAMPLE_EXPERIMENT_ID);
+    if (!data || data.v !== 1 || !fixture) throw new Error("version");
+    const experiment = ExperimentSchema.parse(data.experiment) as Experiment;
+    if (experiment.id !== SAMPLE_EXPERIMENT_ID || experiment.status !== "completed") {
+      throw new Error("not the completed sample");
+    }
+    const ids = experiment.phases.map((p) => p.id).sort();
+    const fixtureIds = fixture.phases.map((p) => p.id).sort();
+    if (ids.length !== fixtureIds.length || ids.some((id, i) => id !== fixtureIds[i])) {
+      throw new Error("foreign phases");
+    }
+    const known = new Set(ids);
+    const savedResults: Record<string, PhaseResults> = {};
+    for (const [id, r] of Object.entries(data.results ?? {})) {
+      if (!known.has(id)) throw new Error("foreign results");
+      savedResults[id] = PhaseResultsSchema.parse(r) as PhaseResults;
+    }
+    const onlyKnown = (list: unknown) =>
+      Array.isArray(list) ? list.filter((id): id is string => known.has(id as string)) : [];
+    return {
+      v: 1,
+      experiment,
+      results: savedResults,
+      recorded: onlyKnown(data.recorded),
+      driven: onlyKnown(data.driven),
+    };
+  } catch {
+    clearSampleRun();
+    return null;
+  }
+}
+
+function restoreSampleRun(): void {
+  const saved = readSampleRun();
+  if (!saved) return;
+  store = store.map((e) => (e.id === SAMPLE_EXPERIMENT_ID ? cloneExperiment(saved.experiment) : e));
+  for (const [id, r] of Object.entries(saved.results)) results.set(id, r);
+  for (const id of saved.recorded) recorded.add(id);
+  for (const id of saved.driven) driven.add(id);
+}
 
 const now = () => new Date().toISOString();
 const nextId = (prefix: string) => `${prefix}-${Date.now().toString(36)}${(++seq).toString(36)}`;
@@ -248,6 +361,7 @@ export function mockDelete(id: string): void {
   if (e.status === "running") throw fail(409, "experiment is running; stop or cancel it first");
   clearTimer(id);
   store = store.filter((x) => x.id !== id);
+  if (id === SAMPLE_EXPERIMENT_ID) clearSampleRun();
 }
 
 export function mockCreatePhase(experimentId: string, input: CreatePhaseInput): PhaseSummary {
@@ -290,6 +404,7 @@ export function mockRestart(id: string): Experiment {
   admit(e);
   preflightDatasets(e.phases);
   clearTimer(id);
+  if (id === SAMPLE_EXPERIMENT_ID) clearSampleRun();
   for (const p of e.phases) {
     results.delete(p.id);
     recorded.delete(p.id);
@@ -369,6 +484,7 @@ function finishExperiment(e: Experiment, status: ExperimentStatus): ExperimentSt
   }
   e.status = status;
   e.completed_at = now();
+  saveSampleRun(e);
   return status;
 }
 
@@ -425,6 +541,7 @@ function advance(e: Experiment): void {
     clearTimer(e.id);
     e.status = "completed";
     e.completed_at = now();
+    saveSampleRun(e);
     return;
   }
   startPhase(next);
@@ -728,3 +845,6 @@ export function mockZeusRunStats(runId: string): ZeusRunStats | undefined {
     finalized_at: phase.completed_at,
   };
 }
+
+// Restore last: every module-level constant above is initialised by now.
+restoreSampleRun();

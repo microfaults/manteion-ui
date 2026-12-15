@@ -28,7 +28,7 @@ export function NotWiredYet({ endpoints, note }: NotWiredYetProps) {
               </div>
               <ul className="mt-1 space-y-0.5 font-mono text-xs">
                 {endpoints.map((ep) => (
-                  <li key={ep} className="text-foreground/80">
+                  <li key={ep} className="text-mono">
                     · {ep}
                   </li>
                 ))}

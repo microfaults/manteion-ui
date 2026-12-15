@@ -1,19 +1,23 @@
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DetailPanel } from "@/components/layout/list-detail";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { faultsApi, rulesApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import type { FaultSpecInput } from "@/lib/api/faults";
-import { cn } from "@/lib/utils";
+import { plural } from "@/lib/utils";
 import type { FaultCategory, FaultSpec, Rule } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { CatalogParamFields, Field, NetworkEnvelopeFields } from "./config-fields";
+import { CatalogParamFields, NetworkEnvelopeFields } from "./config-fields";
 import {
   type NetworkEnvelopeState,
   type ParamValues,
@@ -32,14 +36,16 @@ import {
 interface FaultEditorProps {
   faultId: string | null;
   onSaved: (spec: FaultSpec) => void;
+  /** Also clears a selection that names no spec. */
   onDeleted: () => void;
+  onClose: () => void;
 }
 
 const CATEGORIES: FaultCategory[] = ["inline", "network", "resource"];
 
 // ─── Component ─────────────────────────────────────────────────────────
 
-export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
+export function FaultEditor({ faultId, onSaved, onDeleted, onClose }: FaultEditorProps) {
   const isNew = faultId === "new";
   const qc = useQueryClient();
 
@@ -166,42 +172,90 @@ export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
 
   if (!isNew && faultId && specQuery.isError) {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 p-8 text-center">
-        <p className="text-sm font-semibold">Fault not found</p>
-        <p className="text-xs text-muted-foreground">
-          No spec exists for id <code className="font-mono">{faultId}</code>.
-        </p>
-        <Button variant="outline" size="sm" onClick={onDeleted}>
-          Clear selection
-        </Button>
-      </div>
+      <DetailPanel title={faultId} back="Faults" onClose={onClose}>
+        <div className="flex flex-col items-center gap-3 py-8 text-center">
+          <p className="text-sm font-semibold">Fault not found</p>
+          <p className="text-xs text-muted-foreground">
+            No spec exists for id <code className="font-mono">{faultId}</code>.
+          </p>
+          <Button variant="outline" size="sm" onClick={onDeleted}>
+            Clear selection
+          </Button>
+        </div>
+      </DetailPanel>
     );
   }
 
+  const footer = (
+    <div className="flex w-full flex-col gap-2">
+      {save.isError && (
+        <p className="text-xs text-destructive">
+          {save.error instanceof Error
+            ? save.error.message
+            : "Save failed. Check the fields above."}
+        </p>
+      )}
+      {!save.isError && (missingRequired.length > 0 || missingTarget) ? (
+        <p className="text-xs text-muted-foreground">
+          Required: {[...(missingTarget ? ["network target"] : []), ...missingRequired].join(", ")}
+        </p>
+      ) : null}
+      <div className="flex items-center justify-between">
+        <Button
+          variant="ghost"
+          className="text-destructive hover:bg-destructive-muted hover:text-destructive"
+          disabled={isNew || del.isPending}
+          onClick={() => {
+            del.reset();
+            setConfirmDelete(true);
+          }}
+        >
+          Delete
+        </Button>
+        <ConfirmDialog
+          open={confirmDelete}
+          onOpenChange={setConfirmDelete}
+          title="Delete this fault spec?"
+          description={`Removes ${specQuery.data?.name || faultId}. This cannot be undone.`}
+          confirmLabel="Delete fault spec"
+          destructive
+          pending={del.isPending}
+          error={del.isError ? describeApiError(del.error) : undefined}
+          onConfirm={() => del.mutate()}
+        />
+        <Button
+          onClick={() => save.mutate()}
+          disabled={saveDisabled}
+          variant={save.isError ? "destructive" : "default"}
+        >
+          {save.isPending ? "Saving…" : "Save"}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      {/* Header */}
-      <div className="flex items-start justify-between px-5 pt-5 pb-1">
-        <div>
-          <h2 className="text-base font-semibold leading-tight">
-            {isNew ? "New fault" : specQuery.data?.name || faultId}
-          </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {isNew
-              ? "Inline fault · unreferenced"
-              : `${categoryLabel} fault · referenced by ${usedByRules.length} rule${usedByRules.length === 1 ? "" : "s"}`}
-          </p>
-        </div>
-        {!isNew && (
-          <Badge variant="outline" className="mt-0.5 shrink-0 text-xs font-normal">
+    <DetailPanel
+      title={isNew ? "New fault" : specQuery.data?.name || faultId}
+      subtitle={isNew ? undefined : (faultId ?? undefined)}
+      back="Faults"
+      onClose={onClose}
+      actions={
+        isNew ? undefined : (
+          <Badge variant="outline" className="shrink-0 text-xs font-normal">
             {category}
           </Badge>
-        )}
-      </div>
+        )
+      }
+      footer={footer}
+    >
+      <p className="text-small text-muted-foreground">
+        {isNew
+          ? "Inline fault · unreferenced"
+          : `${categoryLabel} fault · ${plural(usedByRules.length, "rule", "uses this", "use this")}`}
+      </p>
 
-      <Separator className="mt-3" />
-
-      <div className="flex flex-1 flex-col gap-5 px-5 py-5">
+      <div className="mt-5 flex flex-col gap-5">
         {/* Name */}
         <Field label="Name" htmlFor="fe-name">
           <Input
@@ -209,7 +263,7 @@ export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="latency-250-jitter"
-            className="font-mono"
+            mono
           />
         </Field>
 
@@ -227,45 +281,37 @@ export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
           </Tabs>
         </div>
 
-        {/* Sub-type radio — rendered from the fault catalog */}
-        <div className="space-y-2">
-          <Label className="text-xs font-medium">{categoryLabel} fault</Label>
-          {catalogQuery.isLoading ? (
-            <p className="text-xs text-muted-foreground">Loading fault catalog…</p>
-          ) : catalogQuery.isError ? (
-            <p className="text-xs text-destructive">
-              Could not load the fault catalog (
-              <code className="font-mono">GET /api/v1/faults/catalog</code>).
-            </p>
-          ) : (
-            <RadioGroup
+        {/* Fault type — a Select built from the fault catalog */}
+        {catalogQuery.isLoading || catalogQuery.isError ? (
+          <div className="space-y-1.5">
+            <Label className="text-label">{categoryLabel} fault</Label>
+            {catalogQuery.isLoading ? (
+              // The Select's shape while the catalog loads.
+              <div data-testid="fault-type-skeleton" aria-busy="true">
+                <Skeleton height={36} className="rounded-md" />
+              </div>
+            ) : (
+              <p className="text-xs text-destructive">
+                Could not load the fault catalog (
+                <code className="font-mono">GET /api/v1/faults/catalog</code>).
+              </p>
+            )}
+          </div>
+        ) : (
+          <Field label={`${categoryLabel} fault`} help={entry?.description}>
+            <Select
+              mono
               value={faultType}
               onValueChange={handleTypeChange}
-              className="gap-0 divide-y divide-border rounded-md border border-border"
-            >
-              {subtypeOptions.map((opt) => (
-                <label
-                  key={opt.fault_type}
-                  htmlFor={`fe-type-${opt.fault_type}`}
-                  className={cn(
-                    "flex cursor-pointer items-start gap-3 px-3 py-2.5 transition-colors",
-                    faultType === opt.fault_type ? "bg-muted/60" : "hover:bg-muted/30",
-                  )}
-                >
-                  <RadioGroupItem
-                    id={`fe-type-${opt.fault_type}`}
-                    value={opt.fault_type}
-                    className="mt-0.5 shrink-0"
-                  />
-                  <div>
-                    <p className="text-sm font-medium leading-tight">{opt.fault_type}</p>
-                    <p className="text-xs text-muted-foreground">{opt.description}</p>
-                  </div>
-                </label>
-              ))}
-            </RadioGroup>
-          )}
-        </div>
+              options={subtypeOptions.map((o) => ({
+                value: o.fault_type,
+                label: o.fault_type,
+                description: o.description,
+                mono: true,
+              }))}
+            />
+          </Field>
+        )}
 
         {/* Network envelope (network category only) */}
         {entry?.network_required ? (
@@ -310,19 +356,16 @@ export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
         </div>
 
         {/* Description */}
-        <div className="space-y-1.5">
-          <Label htmlFor="fe-desc" className="text-xs font-medium">
-            Description
-          </Label>
-          <textarea
+        <Field label="Description" htmlFor="fe-desc">
+          <Textarea
             id="fe-desc"
+            mono={false}
             rows={2}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Human-readable notes about this fault primitive…"
-            className="w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
           />
-        </div>
+        </Field>
 
         {/* Used by rules */}
         {!isNew && (
@@ -349,51 +392,6 @@ export function FaultEditor({ faultId, onSaved, onDeleted }: FaultEditorProps) {
           </div>
         )}
       </div>
-
-      {/* Actions */}
-      {save.isError && (
-        <p className="px-5 pb-1 text-xs text-destructive">
-          {save.error instanceof Error
-            ? save.error.message
-            : "Save failed. Check the fields above."}
-        </p>
-      )}
-      {!save.isError && (missingRequired.length > 0 || missingTarget) ? (
-        <p className="px-5 pb-1 text-xs text-muted-foreground">
-          Required: {[...(missingTarget ? ["network target"] : []), ...missingRequired].join(", ")}
-        </p>
-      ) : null}
-      <div className="flex items-center justify-between border-t border-border px-5 py-4">
-        <Button
-          variant="ghost"
-          className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          disabled={isNew || del.isPending}
-          onClick={() => {
-            del.reset();
-            setConfirmDelete(true);
-          }}
-        >
-          Delete
-        </Button>
-        <ConfirmDialog
-          open={confirmDelete}
-          onOpenChange={setConfirmDelete}
-          title="Delete this fault spec?"
-          description={`Removes ${specQuery.data?.name || faultId}. This cannot be undone.`}
-          confirmLabel="Delete fault spec"
-          destructive
-          pending={del.isPending}
-          error={del.isError ? describeApiError(del.error) : undefined}
-          onConfirm={() => del.mutate()}
-        />
-        <Button
-          onClick={() => save.mutate()}
-          disabled={saveDisabled}
-          variant={save.isError ? "destructive" : "default"}
-        >
-          {save.isPending ? "Saving…" : "Save"}
-        </Button>
-      </div>
-    </div>
+    </DetailPanel>
   );
 }

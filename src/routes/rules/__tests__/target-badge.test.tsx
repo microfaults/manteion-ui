@@ -25,9 +25,25 @@ const BASE: Pick<
 describe("TargetBadge", () => {
   const targets: RuleTarget[] = ["inline", "network", "resource"];
 
-  it.each(targets)("renders label for %s", (target) => {
-    render(<TargetBadge target={target} />);
-    expect(screen.getByText(target)).toBeTruthy();
+  it.each([...targets, "cachebox" as const])(
+    "renders %s with its glyph and no status or phase colour",
+    (target) => {
+      const { container } = render(<TargetBadge target={target} />);
+      expect(screen.getByText(target)).toBeTruthy();
+      const badge = container.firstElementChild as HTMLElement;
+      const glyph = badge.querySelector("svg");
+      expect(glyph).not.toBeNull();
+      expect(glyph?.getAttribute("aria-hidden")).toBe("true");
+      const classes = [badge, ...badge.querySelectorAll("*")]
+        .map((el) => el.getAttribute("class") ?? "")
+        .join(" ");
+      expect(classes).not.toMatch(/status-|phase-/);
+    },
+  );
+
+  it("reads as plain text with its detail: network · rst", () => {
+    const { container } = render(<TargetBadge target="network" detail="rst" />);
+    expect(container.textContent).toBe("network · rst");
   });
 });
 

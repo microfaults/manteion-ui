@@ -38,9 +38,15 @@ describe("Workflow detail delete", () => {
   it("asks in a dialog instead of window.confirm, then deletes", async () => {
     const user = userEvent.setup();
     const confirm = vi.spyOn(window, "confirm");
-    await user.click(await renderPage());
+    const deleteButton = await renderPage();
+    // The id is the page's one h1; the workflow's name is a level below.
+    expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
+      WORKFLOW.id,
+    ]);
+    expect(document.title).toBe(`${WORKFLOW.id} · Manteion`);
+    await user.click(deleteButton);
 
-    const dialog = screen.getByRole("dialog", { name: `Delete workflow "${WORKFLOW.id}"?` });
+    const dialog = screen.getByRole("alertdialog", { name: `Delete workflow "${WORKFLOW.id}"?` });
     expect(dialog.textContent).toContain("This cannot be undone.");
     expect(workflowsApi.deleteWorkflow).not.toHaveBeenCalled();
 
@@ -57,7 +63,7 @@ describe("Workflow detail delete", () => {
     await user.click(await renderPage());
     await user.click(screen.getByRole("button", { name: "Delete workflow" }));
 
-    const dialog = screen.getByRole("dialog");
+    const dialog = screen.getByRole("alertdialog");
     expect((await within(dialog).findByRole("alert")).textContent).toBe(
       "manteion answered 409: in use by a planned experiment",
     );
@@ -68,14 +74,36 @@ describe("Workflow detail delete", () => {
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
-    expect(within(screen.getByRole("dialog")).queryByRole("alert")).toBeNull();
+    expect(within(screen.getByRole("alertdialog")).queryByRole("alert")).toBeNull();
   });
 
   it("does not delete when the dialog is cancelled", async () => {
     const user = userEvent.setup();
     await user.click(await renderPage());
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(workflowsApi.deleteWorkflow).not.toHaveBeenCalled();
+  });
+});
+
+describe("Workflow detail inspector", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows the wait policy read-only", async () => {
+    const withParallel = mockWorkflows.find((w) => JSON.stringify(w.root).includes('"parallel"'));
+    if (!withParallel) throw new Error("fixture has no parallel node");
+    vi.mocked(workflowsApi.getWorkflow).mockResolvedValue(withParallel);
+    vi.spyOn(Route, "useParams").mockReturnValue({ workflowId: withParallel.id } as never);
+    const Page = Route.options.component as React.ComponentType;
+    const user = userEvent.setup();
+    renderWithRouter(<Page />);
+    const node = (await screen.findAllByRole("button")).find((b) =>
+      /parallel/i.test(b.textContent ?? ""),
+    );
+    if (!node) throw new Error("no parallel node in the tree");
+    await user.click(node);
+    const label = await screen.findByText("Wait policy");
+    expect(screen.queryByRole("combobox", { name: "Wait policy" })).toBeNull();
+    expect(label.parentElement?.textContent).toContain("all");
   });
 });

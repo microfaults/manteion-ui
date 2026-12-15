@@ -7,6 +7,7 @@ import {
   phaseDurationMs,
   phaseProgress,
   plannedPhaseMs,
+  workflowRateLabel,
 } from "@/lib/phase-metrics";
 import type { PhaseResults, PhaseWorkflowResult, ZeusRunStats } from "@/types/api";
 import { describe, expect, it } from "vitest";
@@ -128,8 +129,15 @@ describe("phaseDurationMs", () => {
 describe("pctDelta", () => {
   it("formats the p99 delta against baseline, empty when the baseline is 0", () => {
     expect(pctDelta(2000, 2500)).toBe("+25% vs baseline");
-    expect(pctDelta(2000, 1500)).toBe("-25% vs baseline");
+    expect(pctDelta(2000, 1500)).toBe("\u221225% vs baseline");
     expect(pctDelta(0, 1)).toBe("");
+    expect(pctDelta(100, 100)).toBe("0% vs baseline");
+  });
+
+  it("signs a fall with a true minus, never an ASCII hyphen", () => {
+    const d = pctDelta(100, 37);
+    expect(d.startsWith("\u221263%")).toBe(true);
+    expect(d).not.toContain("-");
   });
 });
 
@@ -214,5 +222,27 @@ describe("dropped iterations are a load shortfall, not request errors (VM1, 2026
     );
     expect(m?.dropped_iterations).toBe(40);
     expect(m?.error_count).toBe(30);
+  });
+});
+
+describe("phaseProgress with a planned-duration override", () => {
+  it("measures against the override instead of the plan", () => {
+    const start = Date.parse("2026-11-01T00:00:00Z");
+    const phase = {
+      started_at: new Date(start).toISOString(),
+      workflows: [{ duration_sec: 120 }],
+    };
+    expect(phaseProgress(phase, start + 3_000)?.plannedMs).toBe(120_000);
+    const fast = phaseProgress(phase, start + 4_000, 8_000);
+    expect(fast?.plannedMs).toBe(8_000);
+    expect(fast?.fraction).toBe(0.5);
+  });
+});
+
+describe("workflowRateLabel", () => {
+  it("reads journeys/s for a k6 workflow and req/s for an attack", () => {
+    expect(workflowRateLabel({ rate_rps: 3 })).toBe("3 journeys/s");
+    expect(workflowRateLabel({ rate_rps: 50, target_url: "http://x" })).toBe("50 req/s");
+    expect(workflowRateLabel({})).toBe("");
   });
 });

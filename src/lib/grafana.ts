@@ -1,3 +1,5 @@
+import { IS_MOCK } from "@/lib/env";
+
 /** Grafana deep links for the bundled overview dashboard
  *  (`microservices-demo-go/kubernetes-manifests/grafana-dashboards.yaml`). */
 export const GRAFANA_OVERVIEW_UID = "atropos-overview";
@@ -56,4 +58,17 @@ function applyWindow(q: URLSearchParams, window?: GrafanaWindow) {
   if (!window) return;
   q.set("from", String(Date.parse(window.from)));
   q.set("to", window.to ? String(Date.parse(window.to)) : "now");
+}
+
+/** The Grafana base URL, or undefined. Never set in the mock build: the
+ *  public demo draws its own charts and never mentions Grafana. Read at call
+ *  time so tests can stub the env. */
+export function grafanaBaseUrl(): string | undefined {
+  if (IS_MOCK) return undefined;
+  return (import.meta.env.VITE_GRAFANA_URL as string | undefined) || undefined;
+}
+
+/** Whether panels may be embedded: operator builds with VITE_GRAFANA_EMBED=true. */
+export function grafanaEmbedAllowed(): boolean {
+  return !IS_MOCK && import.meta.env.VITE_GRAFANA_EMBED === "true";
 }
