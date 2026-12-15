@@ -5,6 +5,7 @@
  * skips them silently), frozen services, fault events on demand, results or
  * the zeus fallback when terminal, failure reasons, and per-phase actions.
  */
+import { AcceleratedTag } from "@/components/experiments/accelerated-tag";
 import { PhaseRowResults } from "@/components/experiments/phase-row-results";
 import { PhasePill } from "@/components/phase-pill";
 import { Badge } from "@/components/ui/badge";
@@ -311,6 +312,7 @@ function Timing({ phase, now }: { phase: PhaseSummary; now?: number }) {
           {phase.status === "running" ? "" : `${phase.status} · `}
           {formatDurationMs(progress.elapsedMs)}
           {planned} · time-based
+          <AcceleratedTag phaseId={phase.id} />
         </p>
         {progress.fraction != null ? (
           <progress
@@ -333,6 +335,7 @@ function Timing({ phase, now }: { phase: PhaseSummary; now?: number }) {
     <p className="mt-0.5 text-xs text-muted-foreground">
       {formatDurationMs(progress.elapsedMs)} · {formatRelative(phase.started_at)}
       {phase.completed_at ? ` → ${formatRelative(phase.completed_at)}` : ""}
+      <AcceleratedTag phaseId={phase.id} />
     </p>
   );
 }
@@ -390,8 +393,8 @@ function FaultEvents({ phaseId, now }: { phaseId: string; now?: number }) {
               <span className="font-mono">{ev.source}</span>
               <span className="text-muted-foreground">
                 {ev.service ? ` · ${ev.service}` : ""} · {ev.kind}
-                {ev.started_at ? ` · opened ${relativeTo(ev.started_at, now)}` : ""}
-                {ev.ended_at ? ` · closed ${relativeTo(ev.ended_at, now)}` : ""}
+                {ev.started_at ? ` · opened ${formatRelative(ev.started_at, now)}` : ""}
+                {ev.ended_at ? ` · closed ${formatRelative(ev.ended_at, now)}` : ""}
               </span>
             </li>
           ))}
@@ -399,10 +402,4 @@ function FaultEvents({ phaseId, now }: { phaseId: string; now?: number }) {
       ) : null}
     </details>
   );
-}
-
-function relativeTo(iso: string, now?: number): string {
-  if (now == null) return formatRelative(iso);
-  const s = Math.max(0, Math.floor((now - Date.parse(iso)) / 1000));
-  return s < 60 ? `${s}s ago` : `${Math.floor(s / 60)}m ago`;
 }

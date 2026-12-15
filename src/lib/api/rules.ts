@@ -9,8 +9,8 @@ const USE_MOCK = import.meta.env.VITE_USE_MOCK === "true";
 let _mockRules: Rule[] = [
   {
     id: "rule-001",
-    name: "freeze-productcatalog",
-    service: "productcatalog",
+    name: "hang-productcatalogservice",
+    service: "productcatalogservice",
     enabled: true,
     priority: 100,
     mode: "inline",
@@ -108,7 +108,7 @@ let _mockRules: Rule[] = [
     priority: 95,
     mode: "inline",
     start_policy: "deduplicate_by_rule",
-    action: { type: "cachebox", cachebox: { mode: "replay", key_strategy: "exact_with_body" } },
+    action: { type: "cachebox", cachebox: { mode: "replay", key_strategy: "canonical_v2" } },
     match: { injection_point: "egress", labels: { tenant: "demo" } },
     created_at: "2026-04-10T10:00:00Z",
     updated_at: "2026-04-20T14:30:00Z",
@@ -164,6 +164,18 @@ let _mockRules: Rule[] = [
     created_at: "2026-05-02T08:00:00Z",
     updated_at: "2026-05-21T10:00:00Z",
   },
+  {
+    id: "rule-014",
+    name: "catalog-latency-50ms",
+    service: "productcatalogservice",
+    enabled: true,
+    priority: 80,
+    mode: "inline",
+    action: { type: "fault_spec", fault_spec_id: "spec-inline-latency-50ms" },
+    match: { injection_point: "ingress" },
+    created_at: "2026-05-03T08:00:00Z",
+    updated_at: "2026-05-03T08:00:00Z",
+  },
 ];
 
 function mockDelay() {
@@ -183,10 +195,37 @@ export function mockServicesForRules(ids: readonly string[]): string[] {
   return [...out];
 }
 
+/** Mock-only: one fixture rule by id, or undefined. */
+export function mockRuleById(id: string): Rule | undefined {
+  return _mockRules.find((r) => r.id === id);
+}
+
+/** Mock-only: ids of the enabled rules of `service`, which is what the backend
+ *  reports as an instance's active rules. */
+export function mockActiveRuleIds(service: string): string[] {
+  return _mockRules.filter((r) => r.service === service && r.enabled).map((r) => r.id);
+}
+
+/** Mock-only: the kill switch's effect on the rule store. Disables every
+ *  enabled rule of `service` and returns their ids. */
+export function mockDisableServiceRules(service: string): string[] {
+  const ids = mockActiveRuleIds(service);
+  const at = new Date().toISOString();
+  _mockRules = _mockRules.map((r) =>
+    ids.includes(r.id) ? { ...r, enabled: false, updated_at: at } : r,
+  );
+  return ids;
+}
+
+/** Mock-only: the rule store as GET /api/v1/rules serves it. */
+export function mockRules(): Rule[] {
+  return [..._mockRules];
+}
+
 export async function listRules(): Promise<Rule[]> {
   if (USE_MOCK) {
     await mockDelay();
-    return [..._mockRules];
+    return mockRules();
   }
   return apiClient.get("/api/v1/rules", RulesList);
 }

@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Topbar } from "@/components/layout/topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { datasetsApi } from "@/lib/api";
+import { describeApiError } from "@/lib/api-errors";
 import { cn, formatBytes, formatRelative, formatTtl, pluralize } from "@/lib/utils";
 import type { Dataset } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,22 +35,15 @@ function DatasetDetailPage() {
     queryFn: () => datasetsApi.getDataset(datasetId),
   });
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteMut = useMutation({
     mutationFn: () => datasetsApi.deleteDataset(datasetId),
     onSuccess: async () => {
+      setConfirmDelete(false);
       await queryClient.invalidateQueries({ queryKey: ["datasets"] });
       navigate({ to: "/datasets" });
     },
   });
-  function handleDelete() {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Delete dataset "${datasetId}"? This cannot be undone.`)
-    ) {
-      return;
-    }
-    deleteMut.mutate();
-  }
 
   if (isLoading) {
     return (
@@ -91,13 +86,27 @@ function DatasetDetailPage() {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={handleDelete}
+              onClick={() => {
+                deleteMut.reset();
+                setConfirmDelete(true);
+              }}
               disabled={deleteMut.isPending}
               className="text-muted-foreground hover:text-destructive"
             >
               <Trash2 className="size-4" />
               {deleteMut.isPending ? "Deleting…" : "Delete"}
             </Button>
+            <ConfirmDialog
+              open={confirmDelete}
+              onOpenChange={setConfirmDelete}
+              title={`Delete dataset "${datasetId}"?`}
+              description="This cannot be undone."
+              confirmLabel="Delete dataset"
+              destructive
+              pending={deleteMut.isPending}
+              error={deleteMut.isError ? describeApiError(deleteMut.error) : undefined}
+              onConfirm={() => deleteMut.mutate()}
+            />
           </div>
         }
       />

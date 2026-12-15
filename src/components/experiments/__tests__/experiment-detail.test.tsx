@@ -5,6 +5,20 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const env = vi.hoisted(() => ({ isMock: false }));
+vi.mock("@/lib/env", () => ({
+  get IS_MOCK() {
+    return env.isMock;
+  },
+}));
+
+// The mock engine's provenance: which phases replayed the recorded figures.
+const engine = vi.hoisted(() => ({ recorded: new Set<string>() }));
+vi.mock("@/lib/api/mock-experiments", () => ({
+  isEngineDrivenPhase: () => false,
+  isRecordedPhase: (id: string) => engine.recorded.has(id),
+}));
+
 vi.mock("@/lib/api", () => ({
   experimentsApi: {
     getExperiment: vi.fn(),
@@ -40,7 +54,7 @@ const EXPERIMENT: Experiment = {
   hypothesis: "productcatalog hang drives >60% of checkout p99.",
   status: "running",
   targeted_services: ["productcatalog", "cartservice"],
-  created_by: "pmundra",
+  created_by: "operator",
   created_at: "2026-06-01T00:00:00Z",
   started_at: "2026-06-01T00:00:00Z",
   phases: [
@@ -75,6 +89,8 @@ function wrap(ui: React.ReactNode) {
 
 describe("ExperimentDetail", () => {
   beforeEach(() => {
+    env.isMock = false;
+    engine.recorded.clear();
     vi.clearAllMocks();
     vi.mocked(experimentsApi.getExperiment).mockResolvedValue(EXPERIMENT);
     vi.mocked(experimentsApi.getExperimentResults).mockResolvedValue({
@@ -150,5 +166,122 @@ describe("ExperimentDetail", () => {
     expect(within(iso).getByText("hang-catalog")).toBeTruthy();
     fireEvent.click(within(iso).getByRole("button", { name: "Pause" }));
     await vi.waitFor(() => expect(phasesApi.pausePhase).toHaveBeenCalledWith("ph-iso"));
+  });
+
+  it("says just now, never 0s ago, for a run that has only just started", async () => {
+    const justNow = new Date().toISOString();
+    vi.mocked(experimentsApi.getExperiment).mockResolvedValue({
+      ...EXPERIMENT,
+      started_at: justNow,
+    });
+    vi.mocked(experimentsApi.getExperimentResults).mockResolvedValue({
+      ...(await experimentsApi.getExperimentResults("exp-1")),
+      computed_at: justNow,
+    });
+    render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));
+    expect(await screen.findByText(/started just now/)).toBeTruthy();
+    const computed = await screen.findByText("Computed");
+    expect(computed.nextElementSibling?.textContent).toBe("just now");
+    expect(screen.queryByText(/\b0s ago/)).toBeNull();
+  });
+
+  describe("the Requests card's source", () => {
+    const renderDetail = async () => {
+      render(wrap(<ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />));
+      expect(await screen.findByText("43.4k")).toBeTruthy();
+    };
+
+    it("says harvested so far in operator builds", async () => {
+      engine.recorded.add("ph-baseline");
+      await renderDetail();
+      expect(screen.getByText("harvested so far")).toBeTruthy();
+      expect(screen.queryByText(/recorded so far|synthetic so far/)).toBeNull();
+    });
+
+    it("says recorded so far in the mock build when every completed phase is recorded", async () => {
+      env.isMock = true;
+      engine.recorded.add("ph-baseline");
+      await renderDetail();
+      expect(screen.getByText("recorded so far")).toBeTruthy();
+      expect(screen.queryByText(/harvested so far|synthetic so far/)).toBeNull();
+    });
+
+    it("says synthetic so far in the mock build for generated results", async () => {
+      env.isMock = true;
+      await renderDetail();
+      expect(screen.getByText("synthetic so far")).toBeTruthy();
+      expect(screen.queryByText(/harvested so far|recorded so far/)).toBeNull();
+    });
+
+    it("says synthetic so far when only some completed phases are recorded", async () => {
+      env.isMock = true;
+      engine.recorded.add("ph-baseline");
+      vi.mocked(experimentsApi.getExperiment).mockResolvedValue({
+        ...EXPERIMENT,
+        phases: EXPERIMENT.phases.map((p) => ({
+          ...p,
+          status: "completed",
+          completed_at: "2026-06-01T00:11:00Z",
+        })),
+      });
+      await renderDetail();
+      expect(screen.getByText("synthetic so far")).toBeTruthy();
+    });
+  });
+
+  it("fetches the rollup again when the last phase ends, and shows the full totals", async () => {
+    const phase = (id: string, name: string, status: "completed" | "running") => ({
+      id,
+      name,
+      position: 0,
+      status,
+      workflows: [{ workflow_id: "wf-browse", vus: 10, duration_sec: 120 }],
+      frozen_services: [],
+      rule_ids: [],
+    });
+    const state = { done: false };
+    vi.mocked(experimentsApi.getExperiment).mockImplementation(async () => ({
+      ...EXPERIMENT,
+      status: state.done ? "completed" : "running",
+      phases: [
+        { ...phase("ph-1", "plain", "completed"), position: 0 },
+        { ...phase("ph-2", "catalog-latency-50ms", "completed"), position: 1 },
+        { ...phase("ph-3", "plain-end", state.done ? "completed" : "running"), position: 2 },
+      ],
+    }));
+    vi.mocked(experimentsApi.getExperimentResults).mockImplementation(async () => ({
+      experiment_id: "exp-1",
+      available: true,
+      phase_count: 3,
+      completed_phase_count: state.done ? 3 : 2,
+      total_request_count: state.done ? 817 + 859 + 819 : 817 + 859,
+      total_error_count: 0,
+      overall_error_rate: 0,
+      worst_p99_us: 366_300,
+      worst_p99_phase_id: "ph-2",
+      best_p99_us: state.done ? 14_600 : 39_500,
+      best_p99_phase_id: state.done ? "ph-3" : "ph-1",
+      computed_at: "2026-06-01T00:05:00Z",
+    }));
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ExperimentDetail experimentId="exp-1" onDeleted={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByText("1.7k")).toBeTruthy();
+    expect(screen.getByText(/2 phases measured/)).toBeTruthy();
+    const calls = vi.mocked(experimentsApi.getExperimentResults).mock.calls.length;
+
+    // The experiment's own poll sees it finish with all three phases terminal.
+    state.done = true;
+    await qc.invalidateQueries({ queryKey: ["experiment", "exp-1"] });
+
+    expect(await screen.findByText("2.5k")).toBeTruthy();
+    expect(vi.mocked(experimentsApi.getExperimentResults).mock.calls.length).toBeGreaterThan(calls);
+    expect(screen.getByText(/3 phases measured/)).toBeTruthy();
+    expect(screen.getByText(/· plain-end$/)).toBeTruthy();
+    expect(screen.queryByText("1.7k")).toBeNull();
   });
 });

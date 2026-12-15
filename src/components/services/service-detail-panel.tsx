@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CacheBoxBadge, RuleTypeBadge, StatusBadge } from "@/components/services/service-badges";
 import { Button } from "@/components/ui/button";
 import { rulesApi, servicesApi } from "@/lib/api";
@@ -8,6 +9,7 @@ import type { Rule } from "@/types/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { X, Zap } from "lucide-react";
+import { useState } from "react";
 
 interface Props {
   instanceId: string;
@@ -57,25 +59,29 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
     },
   });
 
+  const [confirmKillSwitch, setConfirmKillSwitch] = useState(false);
   const killSwitch = useMutation({
     mutationFn: () => servicesApi.killSwitch(instanceId),
     onSuccess: () => {
+      setConfirmKillSwitch(false);
       qc.invalidateQueries({ queryKey: ["rules"] });
       qc.invalidateQueries({ queryKey: ["sdk-instance", instanceId] });
     },
   });
 
-  function onKillSwitch() {
-    const count = activeRules.length;
-    const msg =
-      count > 0
-        ? `Disable all ${count} active rule${count === 1 ? "" : "s"} on this instance?`
-        : "Run the kill switch on this instance? (No active rules are currently reported.)";
-    if (window.confirm(msg)) killSwitch.mutate();
-  }
-
   const service = detail.data?.service ?? fallbackService ?? "—";
   const status = detail.data?.status;
+  const observedErrors = detail.data?.observed_errors ?? [];
+
+  // The endpoint takes an instance id but acts on the whole service.
+  const killSwitchCount = activeRules.length;
+  const killSwitchScope = "This applies to every instance of the service.";
+  const killSwitchPrompt =
+    killSwitchCount === 0
+      ? `Run the kill switch for ${service}? No active rules are reported; it still cancels the service's running fault configs and applies to every instance of the service.`
+      : killSwitchCount === 1
+        ? `Disable the 1 active rule for ${service} and cancel its running fault configs? ${killSwitchScope}`
+        : `Disable all ${killSwitchCount} active rules for ${service} and cancel its running fault configs? ${killSwitchScope}`;
 
   return (
     <div className="flex h-full flex-col">
@@ -116,15 +122,36 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
               <Field label="Address" value={detail.data.address ?? "—"} mono />
               <Field label="Registered" value={detail.data.registered_at} />
               <Field label="Last poll" value={detail.data.last_poll_at ?? "—"} />
-              {typeof detail.data.last_rule_version_acked === "number" && (
+              {typeof detail.data.observed_generation === "number" && (
                 <Field
-                  label="Rule version acked"
-                  value={String(detail.data.last_rule_version_acked)}
+                  label="Generation observed"
+                  value={String(detail.data.observed_generation)}
                   mono
                 />
               )}
-              {detail.data.last_error && (
-                <Field label="Last error" value={detail.data.last_error} />
+              {typeof detail.data.applied_generation === "number" && (
+                <Field
+                  label="Generation applied"
+                  value={String(detail.data.applied_generation)}
+                  mono
+                />
+              )}
+              {observedErrors.length > 0 && (
+                <>
+                  <dt className="whitespace-nowrap text-xs text-muted-foreground">
+                    Observed errors
+                  </dt>
+                  <dd className="text-sm">
+                    <ul className="flex flex-col gap-1">
+                      {observedErrors.map((err, i) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: the same error text can repeat
+                        <li key={i} className="break-words text-status-down">
+                          {err}
+                        </li>
+                      ))}
+                    </ul>
+                  </dd>
+                </>
               )}
             </dl>
           )}
@@ -202,21 +229,29 @@ export function ServiceDetailPanel({ instanceId, fallbackService, onClose }: Pro
             <Button
               variant="destructive"
               className="w-full"
-              onClick={onKillSwitch}
+              onClick={() => {
+                killSwitch.reset();
+                setConfirmKillSwitch(true);
+              }}
               disabled={killSwitch.isPending || detail.isLoading}
             >
               <Zap className="size-4" />
               {killSwitch.isPending ? "Disabling…" : "Kill switch"}
             </Button>
-            {killSwitch.isError ? (
-              <p className="mt-2 text-center text-[11px] text-status-down">
-                {describeApiError(killSwitch.error)}
-              </p>
-            ) : null}
+            <ConfirmDialog
+              open={confirmKillSwitch}
+              onOpenChange={setConfirmKillSwitch}
+              title="Kill switch"
+              description={killSwitchPrompt}
+              confirmLabel="Run kill switch"
+              destructive
+              pending={killSwitch.isPending}
+              error={killSwitch.isError ? describeApiError(killSwitch.error) : undefined}
+              onConfirm={() => killSwitch.mutate()}
+            />
             <p className="mt-2 text-center text-[11px] text-muted-foreground">
-              Disables every rule for this service and bumps the rule version so SDKs drop them on
-              their next poll. Cache-box freezes are phase-driven — release them by stopping the
-              phase.
+              Disables every rule for this service and cancels its active fault configs, on every
+              instance. Cache-box freezes are phase-driven — release them by stopping the phase.
             </p>
           </>
         )}

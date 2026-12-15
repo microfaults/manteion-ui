@@ -3,7 +3,8 @@
  * API-catalog data the other api/ modules don't carry inline.
  *
  * Everything here is deliberately coherent with the fixtures in rules.ts,
- * services.ts and faults.ts: the same nine online-boutique services, the same
+ * services.ts and faults.ts: the real bed's service names (REAL_SERVICES in
+ * lib/known-services.ts) and routes, the same
  * rule ids (rule-001…) and fault-spec ids (spec-inline-hang-5s…), so panels
  * that cross-reference by id resolve names instead of showing raw ids.
  *
@@ -17,6 +18,7 @@ import type {
   FrozenService,
   PhaseResults,
   PhaseSummary,
+  PhaseWorkflow,
   PhaseWorkflowResult,
 } from "@/types/api";
 
@@ -40,16 +42,26 @@ const CHECKOUT_ROOT: Workflow["root"] = {
       id: "p-checkout-2",
       waitPolicy: "all",
       children: [
-        { type: "request", id: "r-checkout-2-0", method: "POST", path: "/cart" },
-        { type: "request", id: "r-checkout-2-1", method: "GET", path: "/currency/convert" },
+        {
+          type: "request",
+          id: "r-checkout-2-0",
+          method: "POST",
+          path: "/cart/{user_id}/items",
+        },
+        { type: "request", id: "r-checkout-2-1", method: "POST", path: "/convert" },
       ],
     },
-    { type: "request", id: "r-checkout-3", method: "POST", path: "/cart/checkout" },
+    { type: "request", id: "r-checkout-3", method: "POST", path: "/placeorder" },
     {
       type: "optional",
       id: "o-checkout-4",
       probability: 0.35,
-      child: { type: "request", id: "r-checkout-4", method: "POST", path: "/email/confirm" },
+      child: {
+        type: "request",
+        id: "r-checkout-4",
+        method: "POST",
+        path: "/send-order-confirmation",
+      },
     },
   ],
 };
@@ -68,6 +80,7 @@ const BROWSE_ROOT: Workflow["root"] = {
       probability: 0.6,
       child: { type: "request", id: "r-browse-3", method: "GET", path: "/ads" },
     },
+    { type: "request", id: "r-browse-4", method: "GET", path: "/recommendations" },
   ],
 };
 
@@ -77,7 +90,7 @@ const ABANDON_ROOT: Workflow["root"] = {
   label: "cart-abandon",
   children: [
     { type: "request", id: "r-abandon-0", method: "GET", path: "/products" },
-    { type: "request", id: "r-abandon-1", method: "POST", path: "/cart" },
+    { type: "request", id: "r-abandon-1", method: "POST", path: "/cart/{user_id}/items" },
     { type: "delay", id: "d-abandon-2", label: "abandon", minMs: 2000, maxMs: 5000 },
   ],
 };
@@ -87,7 +100,14 @@ export const mockWorkflows: Workflow[] = [
     id: "wf-checkout-burst",
     name: "checkout-burst",
     version: "v2",
-    targets: ["frontend", "productcatalog", "cartservice", "checkoutservice", "currencyservice"],
+    targets: [
+      "frontend",
+      "productcatalogservice",
+      "cartservice",
+      "checkoutservice",
+      "currencyservice",
+      "emailservice",
+    ],
     estRpsPerVu: 4.2,
     updatedAt: ago(35 * MINUTE),
     description: "Hammer the checkout path end to end.",
@@ -98,18 +118,18 @@ export const mockWorkflows: Workflow[] = [
     id: "wf-browse-catalog",
     name: "browse-catalog",
     version: "v2",
-    targets: ["frontend", "productcatalog", "adservice"],
+    targets: ["frontend", "productcatalogservice", "adservice", "recommendationservice"],
     estRpsPerVu: 6.8,
     updatedAt: ago(3 * HOUR),
-    description: "Read-heavy catalog browsing with ad impressions.",
-    requestNodeCount: 3,
+    description: "Read-heavy catalog browsing with ads and recommendations.",
+    requestNodeCount: 4,
     root: BROWSE_ROOT,
   },
   {
     id: "wf-cart-abandon",
     name: "cart-abandon",
     version: "v2",
-    targets: ["frontend", "productcatalog", "cartservice"],
+    targets: ["frontend", "productcatalogservice", "cartservice"],
     estRpsPerVu: 2.1,
     updatedAt: ago(26 * HOUR),
     description: "Add to cart, then walk away — exercises cart TTL.",
@@ -143,15 +163,18 @@ const replay = (service: string): FrozenService => ({
   mutation_policy: "deny",
 });
 
+/** The planned demo experiment: plain → 50 ms catalog latency → plain, no freeze. */
+export const SAMPLE_EXPERIMENT_ID = "exp-sample-catalog-latency";
+
 export const mockExperiments: Experiment[] = [
   {
     id: "exp-001",
     name: "checkout-p99-isolation",
     description: "Isolate which downstream dominates checkout tail latency.",
-    hypothesis: "productcatalog hang drives >60% of checkout p99.",
+    hypothesis: "shippingservice CPU saturation drives >60% of checkout p99.",
     status: "running",
-    targeted_services: ["productcatalog", "checkoutservice", "cartservice"],
-    created_by: "pmundra",
+    targeted_services: ["shippingservice", "checkoutservice", "cartservice"],
+    created_by: "operator",
     created_at: ago(2 * HOUR),
     started_at: ago(38 * MINUTE),
     phases: [
@@ -160,6 +183,7 @@ export const mockExperiments: Experiment[] = [
         name: "baseline",
         position: 0,
         status: "completed",
+        persist_cache: true,
         workflows: [
           {
             workflow_id: "wf-checkout-burst",
@@ -173,20 +197,21 @@ export const mockExperiments: Experiment[] = [
       }),
       phase({
         id: "ph-001-isolation",
-        name: "isolation-productcatalog",
+        name: "isolation-shippingservice",
         position: 1,
         status: "running",
+        // A long soak: fixtures never tick, so the plan must outlast a visit.
         workflows: [
           {
             workflow_id: "wf-checkout-burst",
             vus: 25,
-            duration_sec: 300,
+            duration_sec: 3600,
             zeus_run_id: "run-001-isolation",
           },
         ],
         started_at: ago(4 * MINUTE),
         frozen_services: [replay("cartservice")],
-        rule_ids: ["rule-001"],
+        rule_ids: ["rule-005"],
       }),
       phase({
         id: "ph-001-combined",
@@ -194,7 +219,7 @@ export const mockExperiments: Experiment[] = [
         position: 2,
         status: "pending",
         workflows: [{ workflow_id: "wf-checkout-burst", vus: 25, duration_sec: 300 }],
-        rule_ids: ["rule-001", "rule-003"],
+        rule_ids: ["rule-005", "rule-003"],
       }),
     ],
   },
@@ -204,7 +229,7 @@ export const mockExperiments: Experiment[] = [
     description: "Serve cartservice from the cache box and measure drift.",
     status: "completed",
     targeted_services: ["cartservice"],
-    created_by: "pmundra",
+    created_by: "operator",
     created_at: ago(30 * HOUR),
     started_at: ago(28 * HOUR),
     completed_at: ago(27 * HOUR),
@@ -214,6 +239,7 @@ export const mockExperiments: Experiment[] = [
         name: "baseline",
         position: 0,
         status: "completed",
+        persist_cache: true,
         workflows: [
           { workflow_id: "wf-cart-abandon", vus: 10, duration_sec: 600, zeus_run_id: "run-002-b" },
         ],
@@ -241,7 +267,7 @@ export const mockExperiments: Experiment[] = [
     description: "Ramp injected payment latency 50→400ms.",
     status: "planned",
     targeted_services: ["paymentservice", "checkoutservice"],
-    created_by: "pmundra",
+    created_by: "operator",
     created_at: ago(20 * MINUTE),
     phases: [
       phase({
@@ -273,7 +299,7 @@ export const mockExperiments: Experiment[] = [
     name: "ad-blackhole-blast",
     description: "Blackhole adservice under browse load.",
     status: "failed",
-    targeted_services: ["adservice", "productcatalog"],
+    targeted_services: ["adservice", "productcatalogservice"],
     created_by: "nathan",
     created_at: ago(5 * HOUR),
     started_at: ago(4.5 * HOUR),
@@ -318,7 +344,89 @@ export const mockExperiments: Experiment[] = [
       phase({ id: "ph-004-combined", name: "combined", position: 2, status: "skipped" }),
     ],
   },
+  {
+    id: SAMPLE_EXPERIMENT_ID,
+    name: "sample-catalog-latency",
+    description: "Add 50 ms to productcatalogservice between two plain browse phases.",
+    hypothesis:
+      "Adding 50 ms at productcatalogservice raises browse p95 by about seven times the added delay, because the product and cart pages that make up the p95 tail call it about seven times each; p95 recovers when the fault is removed.",
+    status: "planned",
+    targeted_services: ["productcatalogservice"],
+    created_by: "operator",
+    created_at: ago(10 * MINUTE),
+    phases: [
+      phase({
+        id: "ph-sample-plain",
+        name: "plain",
+        position: 0,
+        status: "pending",
+        workflows: [sampleBrowse()],
+      }),
+      phase({
+        id: "ph-sample-latency",
+        name: "catalog-latency-50ms",
+        position: 1,
+        status: "pending",
+        workflows: [sampleBrowse()],
+        rule_ids: ["rule-014"],
+      }),
+      phase({
+        id: "ph-sample-plain-end",
+        name: "plain-end",
+        position: 2,
+        status: "pending",
+        workflows: [sampleBrowse()],
+      }),
+    ],
+  },
 ];
+
+/** Browse workflow of a phase of the sample experiment. */
+function sampleBrowse(): PhaseWorkflow {
+  return { workflow_id: "wf-browse-catalog", vus: 10, rate_rps: 3, duration_sec: 120 };
+}
+
+/** One phase of the sample, as measured on the real testbed. */
+export interface RecordedPhaseResult {
+  request_count: number;
+  error_rate: number;
+  p50_ms: number;
+  p95_ms: number;
+  p99_ms: number;
+  dropped_iterations: number;
+}
+
+/** Browse workflow of `exp12-dose` on the real testbed, 2026-08-25 (phases
+ *  p1-plain, p4-lat50, p9-plain-end), keyed by the sample's phase names. The
+ *  mock engine replays these for an unmodified sample phase that runs to its
+ *  end (see isRecordedPhase in mock-experiments.ts). Measured values only:
+ *  keep them verbatim. */
+export const SAMPLE_RECORDED_RESULTS: Readonly<Record<string, RecordedPhaseResult>> = {
+  plain: {
+    request_count: 817,
+    error_rate: 0,
+    p50_ms: 7.0,
+    p95_ms: 10.5,
+    p99_ms: 39.5,
+    dropped_iterations: 0,
+  },
+  "catalog-latency-50ms": {
+    request_count: 859,
+    error_rate: 0,
+    p50_ms: 76.0,
+    p95_ms: 364.9,
+    p99_ms: 366.3,
+    dropped_iterations: 0,
+  },
+  "plain-end": {
+    request_count: 819,
+    error_rate: 0,
+    p50_ms: 5.8,
+    p95_ms: 8.4,
+    p99_ms: 14.6,
+    dropped_iterations: 0,
+  },
+};
 
 /** One harvested workflow result. Request count = rps × seconds. */
 function harvested(
@@ -425,7 +533,6 @@ export const mockPhaseResults: Record<string, PhaseResults> = {
     ],
     service_latency: [],
     service_cache: [],
-    drain: { status: "clean" },
   },
   "ph-004-blackhole": {
     workflow_results: [
@@ -444,12 +551,12 @@ export const mockPhaseResults: Record<string, PhaseResults> = {
 
 // ─── API catalog (workflow builder picker) ─────────────────────────────
 // `depends_on` drives the picker's dependency auto-expansion: picking
-// /cart/checkout also pulls in /products and /cart, prerequisites first.
+// POST /placeorder also pulls in the cart and product routes, prerequisites first.
 
 export const mockCatalogEndpoints: CatalogEndpoint[] = [
   {
     id: "get-products",
-    service: "productcatalog",
+    service: "productcatalogservice",
     method: "GET",
     path: "/products",
     description: "List catalog",
@@ -457,7 +564,7 @@ export const mockCatalogEndpoints: CatalogEndpoint[] = [
   },
   {
     id: "get-product",
-    service: "productcatalog",
+    service: "productcatalogservice",
     method: "GET",
     path: "/products/{id}",
     description: "Product detail",
@@ -472,10 +579,18 @@ export const mockCatalogEndpoints: CatalogEndpoint[] = [
     depends_on: [],
   },
   {
-    id: "get-currency",
-    service: "currencyservice",
+    id: "get-recommendations",
+    service: "recommendationservice",
     method: "GET",
-    path: "/currency/convert",
+    path: "/recommendations",
+    description: "Product recommendations",
+    depends_on: [],
+  },
+  {
+    id: "post-convert",
+    service: "currencyservice",
+    method: "POST",
+    path: "/convert",
     description: "FX conversion",
     depends_on: [],
   },
@@ -483,7 +598,7 @@ export const mockCatalogEndpoints: CatalogEndpoint[] = [
     id: "post-cart",
     service: "cartservice",
     method: "POST",
-    path: "/cart",
+    path: "/cart/{user_id}/items",
     description: "Add item to cart",
     depends_on: ["get-product"],
   },
@@ -491,7 +606,7 @@ export const mockCatalogEndpoints: CatalogEndpoint[] = [
     id: "get-cart",
     service: "cartservice",
     method: "GET",
-    path: "/cart",
+    path: "/cart/{user_id}",
     description: "Read cart",
     depends_on: ["post-cart"],
   },
@@ -507,7 +622,7 @@ export const mockCatalogEndpoints: CatalogEndpoint[] = [
     id: "post-checkout",
     service: "checkoutservice",
     method: "POST",
-    path: "/cart/checkout",
+    path: "/placeorder",
     description: "Place order",
     depends_on: ["post-cart", "post-shipping-quote"],
   },
@@ -515,16 +630,16 @@ export const mockCatalogEndpoints: CatalogEndpoint[] = [
     id: "post-charge",
     service: "paymentservice",
     method: "POST",
-    path: "/payment/charge",
-    description: "Capture payment",
-    depends_on: ["post-checkout"],
+    path: "/charge",
+    description: "Charge a card",
+    depends_on: [],
   },
   {
     id: "post-email",
     service: "emailservice",
     method: "POST",
-    path: "/email/confirm",
+    path: "/send-order-confirmation",
     description: "Order confirmation",
-    depends_on: ["post-checkout"],
+    depends_on: [],
   },
 ];

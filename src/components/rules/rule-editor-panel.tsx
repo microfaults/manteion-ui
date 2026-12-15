@@ -1,3 +1,4 @@
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { RuleBuilder } from "@/components/rule-builder";
 import { FaultSpecPicker } from "@/components/rules/fault-spec-picker";
 import {
@@ -16,6 +17,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { faultsApi, rulesApi, servicesApi } from "@/lib/api";
+import { describeApiError } from "@/lib/api-errors";
 import type { RuleInput } from "@/lib/api/rules";
 import { FALLBACK_SERVICES } from "@/lib/known-services";
 import { type MatchNode, emptyRoot } from "@/lib/rego/ast";
@@ -234,9 +236,11 @@ function RuleEditorForm({
     },
   });
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const del = useMutation({
     mutationFn: () => rulesApi.deleteRule(ruleId as string),
     onSuccess: () => {
+      setConfirmDelete(false);
       qc.invalidateQueries({ queryKey: ["rules"] });
       onDeleted();
     },
@@ -425,10 +429,24 @@ function RuleEditorForm({
             size="sm"
             className="text-destructive hover:bg-destructive/10 hover:text-destructive"
             disabled={isNew || del.isPending}
-            onClick={() => del.mutate()}
+            onClick={() => {
+              del.reset();
+              setConfirmDelete(true);
+            }}
           >
             Delete
           </Button>
+          <ConfirmDialog
+            open={confirmDelete}
+            onOpenChange={setConfirmDelete}
+            title="Delete this rule?"
+            description={`Removes ${name || ruleId}. This cannot be undone.`}
+            confirmLabel="Delete rule"
+            destructive
+            pending={del.isPending}
+            error={del.isError ? describeApiError(del.error) : undefined}
+            onConfirm={() => del.mutate()}
+          />
           <div className={panelFooterRight()}>
             <Button variant="outline" size="sm" disabled>
               Test push

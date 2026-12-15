@@ -4,10 +4,10 @@
  * Mirrors the orchestrator's observable behaviour closely enough to build the
  * UI against: admission control by service footprint (409), the lifecycle
  * verbs with the backend's status codes, and a timer that walks a started
- * experiment through pending → running → (draining when the phase froze
- * services) → completed, writing results the way harvest.go does at phase
- * end. Fixture experiments are static — only experiments started through the
- * API progress.
+ * experiment through pending → running → (draining when the phase records,
+ * i.e. persist_cache) → completed, writing results the way harvest.go does at
+ * phase end. Only a running phase can be paused, and pausing stops its load.
+ * Fixture experiments are static until started or restarted through the API.
  */
 import type {
   CreateExperimentInput,
@@ -26,8 +26,14 @@ import type {
 } from "@/types/api";
 import { ApiError } from "./client";
 import { datasetExpiresAt, mockDatasetList } from "./datasets";
-import { mockExperiments, mockPhaseResults } from "./mock-fixtures";
-import { mockServicesForRules } from "./rules";
+import { mockFaultSpecById } from "./faults";
+import {
+  SAMPLE_EXPERIMENT_ID,
+  SAMPLE_RECORDED_RESULTS,
+  mockExperiments,
+  mockPhaseResults,
+} from "./mock-fixtures";
+import { mockRuleById, mockServicesForRules } from "./rules";
 
 /** Wall-clock per orchestrator step in mock mode (a real phase runs minutes). */
 export const MOCK_PHASE_STEP_MS = 8_000;
@@ -35,6 +41,11 @@ export const MOCK_PHASE_STEP_MS = 8_000;
 let store: Experiment[] = mockExperiments.map(cloneExperiment);
 const results = new Map<string, PhaseResults>(Object.entries(mockPhaseResults));
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Phases this engine started in this session (mockStart, mockRestart,
+ *  mockStartPhase or its own advance), so their timing is the 8 s step. */
+const driven = new Set<string>();
+/** Phases whose stored results are the replayed recorded figures. */
+const recorded = new Set<string>();
 let seq = 0;
 
 const now = () => new Date().toISOString();
@@ -134,6 +145,21 @@ export function mockGetPhase(experimentId: string, phaseId: string): PhaseSummar
 }
 export function mockPhaseResultsFor(phaseId: string): PhaseResults | undefined {
   return results.get(phaseId);
+}
+
+/** Mock-only: true when this engine started the phase in this session, so its
+ *  timing follows the accelerated step. Fixture phases keep their fixed
+ *  timings and answer false. */
+export function isEngineDrivenPhase(phaseId: string): boolean {
+  return driven.has(phaseId);
+}
+
+/** Mock-only: true when the phase's stored results are the figures recorded
+ *  on the real testbed rather than generated ones. Follows the results the
+ *  engine actually wrote, so an edited sample or a phase stopped early is not
+ *  recorded. */
+export function isRecordedPhase(phaseId: string): boolean {
+  return recorded.has(phaseId);
 }
 
 /** Services an experiment touches: frozen services ∪ services of its rules. */
@@ -249,9 +275,42 @@ export function mockDeletePhase(experimentId: string, phaseId: string): void {
 export function mockStart(id: string): Experiment {
   const e = must(id);
   if (e.status !== "planned") throw fail(409, `experiment is ${e.status}, not planned`);
+  admit(e);
+  preflightDatasets(e.phases.filter((p) => p.status === "pending"));
+  launch(e);
+  return cloneExperiment(e);
+}
+
+/** Mock-only demo convenience: every phase back to pending with its results
+ *  and zeus runs dropped, then the same effect as mockStart. Works on a
+ *  planned, running or finished experiment; admission control and the
+ *  dataset preflight still apply, and a refusal leaves the experiment as is. */
+export function mockRestart(id: string): Experiment {
+  const e = must(id);
+  admit(e);
+  preflightDatasets(e.phases);
+  clearTimer(id);
+  for (const p of e.phases) {
+    results.delete(p.id);
+    recorded.delete(p.id);
+    driven.delete(p.id);
+    p.status = "pending";
+    p.started_at = undefined;
+    p.completed_at = undefined;
+    p.failure_reason = undefined;
+    p.workflows = p.workflows.map(({ zeus_run_id, zeus_attack_id, ...w }) => w);
+  }
+  e.completed_at = undefined;
+  e.failure_reason = undefined;
+  launch(e);
+  return cloneExperiment(e);
+}
+
+/** 409 service_overlap when another running experiment shares a service. */
+function admit(e: Experiment): void {
   const mine = footprint(e);
   for (const other of store) {
-    if (other.id === id || other.status !== "running") continue;
+    if (other.id === e.id || other.status !== "running") continue;
     const overlap = footprint(other).filter((s) => mine.includes(s));
     if (overlap.length) {
       throw fail(
@@ -261,17 +320,19 @@ export function mockStart(id: string): Experiment {
       );
     }
   }
-  preflightDatasets(e.phases.filter((p) => p.status === "pending"));
+}
+
+function launch(e: Experiment): void {
   e.status = "running";
   e.started_at = now();
   advance(e);
-  return cloneExperiment(e);
 }
 
 export function mockPause(id: string): ExperimentStatus | "paused" {
   const e = must(id);
   if (e.status !== "running") throw fail(409, `experiment is ${e.status}, not running`);
   const cur = e.phases.find((p) => p.status === "running" || p.status === "draining");
+  if (cur?.status === "draining") throw fail(409, `phase is ${cur.status}, not running`);
   if (cur) cur.status = "paused";
   clearTimer(id);
   return "paused";
@@ -303,7 +364,7 @@ function finishExperiment(e: Experiment, status: ExperimentStatus): ExperimentSt
   if (e.status !== "running") throw fail(409, `experiment is ${e.status}, not running`);
   clearTimer(e.id);
   for (const p of e.phases) {
-    if (isActive(p.status)) finishPhase(p, status === "completed" ? "completed" : "skipped");
+    if (isActive(p.status)) finishPhase(e, p, status === "completed" ? "completed" : "skipped");
     else if (p.status === "pending") p.status = "skipped";
   }
   e.status = status;
@@ -324,9 +385,7 @@ export function mockStartPhase(experimentId: string, phaseId: string): void {
 
 export function mockPausePhase(phaseId: string): void {
   const { exp, phase } = mustPhase(phaseId);
-  if (phase.status !== "running" && phase.status !== "draining") {
-    throw fail(409, `phase is ${phase.status}, not running`);
-  }
+  if (phase.status !== "running") throw fail(409, `phase is ${phase.status}, not running`);
   phase.status = "paused";
   clearTimer(exp.id);
 }
@@ -345,7 +404,7 @@ export function mockStopPhase(phaseId: string, status?: string): void {
   }
   const { exp, phase } = mustPhase(phaseId);
   if (!isActive(phase.status)) throw fail(409, `phase is ${phase.status}, not in flight`);
-  finishPhase(phase, final);
+  finishPhase(exp, phase, final);
   clearTimer(exp.id);
   if (final === "failed") {
     exp.status = "failed";
@@ -372,18 +431,18 @@ function advance(e: Experiment): void {
   schedule(e.id);
 }
 
-/** One orchestrator step: a running phase drains first when it froze
- *  services, a draining one completes, then the next pending phase starts. */
+/** One orchestrator step: a running phase drains first when it records
+ *  (persist_cache), a draining one completes, then the next pending phase starts. */
 function tick(id: string): void {
   const e = find(id);
   if (!e || e.status !== "running") return;
   const cur = e.phases.find((p) => p.status === "running" || p.status === "draining");
-  if (cur?.status === "running" && cur.frozen_services.length > 0) {
+  if (cur?.status === "running" && cur.persist_cache) {
     cur.status = "draining";
     schedule(id);
     return;
   }
-  if (cur) finishPhase(cur, "completed");
+  if (cur) finishPhase(e, cur, "completed", true);
   advance(e);
 }
 
@@ -401,6 +460,7 @@ function clearTimer(id: string): void {
 }
 
 function startPhase(p: PhaseSummary): void {
+  driven.add(p.id);
   p.status = "running";
   p.started_at = now();
   p.completed_at = undefined;
@@ -413,10 +473,69 @@ function stampZeusIds(w: PhaseWorkflow, phaseId: string, i: number): PhaseWorkfl
     ...(w.target_url ? { zeus_attack_id: w.zeus_attack_id ?? `atk-${phaseId}-${i}` } : {}),
   };
 }
-function finishPhase(p: PhaseSummary, status: PhaseStatus): void {
+/** Ends a phase. `natural` is true only when the orchestrator loop ran it to
+ *  the end of its plan; an operator stop or an experiment stop is not. */
+function finishPhase(e: Experiment, p: PhaseSummary, status: PhaseStatus, natural = false): void {
   p.status = status;
   p.completed_at = now();
-  if (status === "completed") results.set(p.id, synthesizeResults(p));
+  recorded.delete(p.id);
+  if (status !== "completed") return;
+  const replay = natural && replaysRecording(e, p) ? recordedResults(p) : undefined;
+  if (replay) recorded.add(p.id);
+  results.set(p.id, replay ?? synthesizeResults(p));
+}
+
+/** The sample fixture as first loaded; the store holds clones. */
+const SAMPLE_FIXTURE = mockExperiments.find((x) => x.id === SAMPLE_EXPERIMENT_ID);
+const sameIds = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id, i) => id === b[i]);
+
+/** True when the recorded figures still describe what this phase would have
+ *  measured: it is a phase of the sample, the sample still has exactly the
+ *  fixture's phases with their rule and workflow ids, and every rule those
+ *  phases attach is still enabled. */
+function replaysRecording(e: Experiment, p: PhaseSummary): boolean {
+  if (e.id !== SAMPLE_EXPERIMENT_ID || !SAMPLE_FIXTURE) return false;
+  const fixture = SAMPLE_FIXTURE.phases;
+  if (e.phases.length !== fixture.length || !fixture.some((f) => f.id === p.id)) return false;
+  for (const f of fixture) {
+    const cur = e.phases.find((x) => x.id === f.id);
+    if (!cur || !sameIds(cur.rule_ids, f.rule_ids)) return false;
+    const wf = (ph: PhaseSummary) => ph.workflows.map((w) => w.workflow_id);
+    if (!sameIds(wf(cur), wf(f))) return false;
+    if (f.rule_ids.some((id) => !mockRuleById(id)?.enabled)) return false;
+  }
+  return true;
+}
+
+/** The sample experiment replays what its phases measured on the real
+ *  testbed (SAMPLE_RECORDED_RESULTS) instead of generated numbers. Throughput
+ *  is the recorded request count over the planned duration, and p99.9 is left
+ *  out because it was not recorded. */
+function recordedResults(p: PhaseSummary): PhaseResults | undefined {
+  const rec = SAMPLE_RECORDED_RESULTS[p.name];
+  const w = p.workflows[0];
+  if (!rec || !w) return undefined;
+  const seconds = w.duration_sec ?? 120;
+  return {
+    workflow_results: [
+      {
+        phase_id: p.id,
+        workflow_id: w.workflow_id,
+        request_count: rec.request_count,
+        error_count: Math.round(rec.request_count * rec.error_rate),
+        error_rate: rec.error_rate,
+        throughput_rps: rec.request_count / seconds,
+        latency_p50_us: Math.round(rec.p50_ms * 1000),
+        latency_p95_us: Math.round(rec.p95_ms * 1000),
+        latency_p99_us: Math.round(rec.p99_ms * 1000),
+        computed_at: now(),
+        raw_metrics: { requests_dropped: rec.dropped_iterations },
+      },
+    ],
+    service_latency: [],
+    service_cache: [],
+  };
 }
 
 /** Plausible harvested numbers: a faulted phase is slower and errors more,
@@ -465,7 +584,7 @@ function synthesizeResults(p: PhaseSummary): PhaseResults {
           replay_age_mean_ms: 300,
         }
       : undefined,
-    drain: frozen ? undefined : { status: "clean" },
+    drain: p.persist_cache ? { status: "clean" } : undefined,
   };
 }
 
@@ -524,7 +643,7 @@ export function mockPhaseFaults(phaseId: string): PhaseFaults {
           phase_id: phase.id,
           source: "rule",
           service: mockServicesForRules([ruleId])[0],
-          kind: "rule:push",
+          kind: ruleFaultKind(ruleId),
           detail: { rule_id: ruleId },
           started_at: started,
           ended_at: ended,
@@ -542,6 +661,14 @@ export function mockPhaseFaults(phaseId: string): PhaseFaults {
   };
 }
 
+/** Fault-event kind for a rule: `<category>:<fault_type>` of its fault spec,
+ *  or plain `rule` when it injects no single spec (cache-box, composition). */
+function ruleFaultKind(ruleId: string): string {
+  const action = mockRuleById(ruleId)?.action;
+  const spec = action?.type === "fault_spec" ? mockFaultSpecById(action.fault_spec_id) : undefined;
+  return spec ? `${spec.category}:${spec.fault_type}` : "rule";
+}
+
 // ─── Zeus runs (one per phase workflow) ────────────────────────────────
 
 function findRun(runId: string): { exp: Experiment; phase: PhaseSummary; workflow: PhaseWorkflow } {
@@ -557,7 +684,7 @@ function findRun(runId: string): { exp: Experiment; phase: PhaseSummary; workflo
 const zeusStatus: Record<PhaseStatus, string> = {
   pending: "pending",
   running: "running",
-  paused: "running",
+  paused: "stopped",
   draining: "completed",
   completed: "completed",
   failed: "failed",
@@ -574,8 +701,7 @@ export function mockZeusRun(runId: string): ZeusRun {
     workflow_label: phase.name,
     k6_job_name: `k6-${runId}`,
     started_at: phase.started_at,
-    ended_at:
-      phase.status === "running" || phase.status === "paused" ? undefined : phase.completed_at,
+    ended_at: phase.status === "running" ? undefined : phase.completed_at,
     reason: phase.status === "failed" ? "k6 exited with code 99 (threshold breached)" : undefined,
   };
 }

@@ -5,7 +5,12 @@
  * run.state timeline observed while polling, and results (harvested, else
  * zeus run stats) once the phase is terminal.
  */
-import { MetricsGrid } from "@/components/experiments/phase-row-results";
+import { AcceleratedTag } from "@/components/experiments/accelerated-tag";
+import {
+  MetricsGrid,
+  latencyDecimals,
+  phaseProvenance,
+} from "@/components/experiments/phase-row-results";
 import { PhasePill } from "@/components/phase-pill";
 import { StatCard } from "@/components/stat-card";
 import { Badge } from "@/components/ui/badge";
@@ -22,7 +27,9 @@ import {
 import { experimentsApi, phasesApi, rulesApi, workflowsApi } from "@/lib/api";
 import { describeApiError } from "@/lib/api-errors";
 import type { PhaseFinalStatus } from "@/lib/api/phases";
+import { IS_MOCK } from "@/lib/env";
 import { phaseDatasetIds, phaseProgress } from "@/lib/phase-metrics";
+import { useFinalRefetch } from "@/lib/use-final-refetch";
 import { usePhaseMetrics } from "@/lib/use-phase-metrics";
 import { type RunTransition, useRunStateTimeline, useZeusRun } from "@/lib/use-zeus-run";
 import { cn, formatCount, formatDurationMs, formatLatencyUs, formatRelative } from "@/lib/utils";
@@ -76,6 +83,8 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
   const active = !!phase && ACTIVE_PHASE_STATUSES.has(phase.status);
   const terminal = !!phase && TERMINAL_PHASE_STATUSES.has(phase.status);
 
+  // Fault events close when the phase ends; fetch them once more after it does.
+  useFinalRefetch(["phase-faults", phaseId], active);
   const faults = useQuery({
     queryKey: ["phase-faults", phaseId],
     queryFn: () => phasesApi.getPhaseFaults(phaseId),
@@ -150,6 +159,9 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
     ? results.results.service_cache.reduce((s, c) => s + c.cache_hit_rate, 0) /
       results.results.service_cache.length
     : undefined;
+  // The mock build generates its numbers, or replays the sample's recorded ones.
+  const resultSource = IS_MOCK ? phaseProvenance(phaseId) : "harvested";
+  const decimals = latencyDecimals(phaseId);
   const failureReason =
     phase.failure_reason ?? exp?.phases.find((p) => p.id === phase.id)?.failure_reason;
 
@@ -241,7 +253,7 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
             metrics
               ? metrics.source === "zeus"
                 ? "zeus run stats"
-                : "harvested"
+                : resultSource
               : "final at completion"
           }
         />
@@ -260,12 +272,12 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
         />
         <StatCard
           label="p99"
-          value={<span className="font-mono">{formatLatencyUs(metrics?.p99_us)}</span>}
+          value={<span className="font-mono">{formatLatencyUs(metrics?.p99_us, decimals)}</span>}
           footer={
             metrics?.source === "zeus"
               ? "zeus run stats · ns→µs"
               : metrics
-                ? "harvested"
+                ? resultSource
                 : "final at completion"
           }
         />
@@ -433,11 +445,12 @@ export function PhaseDetail({ phaseId, now }: PhaseDetailProps) {
           <p className="mt-2 text-xs text-muted-foreground">Loading results…</p>
         ) : metrics ? (
           <div className="mt-3 grid gap-3 md:grid-cols-[1fr_16rem]">
-            <MetricsGrid metrics={metrics} />
+            <MetricsGrid metrics={metrics} phaseId={phaseId} />
             <dl className="grid grid-cols-[6rem_1fr] gap-y-1 text-xs">
               <dt className="text-muted-foreground">p50 · p95</dt>
               <dd className="font-mono">
-                {formatLatencyUs(metrics.p50_us)} · {formatLatencyUs(metrics.p95_us)}
+                {formatLatencyUs(metrics.p50_us, decimals)} ·{" "}
+                {formatLatencyUs(metrics.p95_us, decimals)}
               </dd>
               <dt className="text-muted-foreground">cache hit</dt>
               <dd className="font-mono">
@@ -481,6 +494,7 @@ function ProgressLine({
           {formatDurationMs(progress.elapsedMs)}
           {progress.plannedMs != null ? ` / ${formatDurationMs(progress.plannedMs)}` : ""} ·
           time-based (no mid-run metrics)
+          <AcceleratedTag phaseId={phase.id} />
         </p>
         {progress.fraction != null ? (
           <progress
@@ -497,6 +511,7 @@ function ProgressLine({
     <p className="mt-1 text-xs text-muted-foreground">
       {formatDurationMs(progress.elapsedMs)} · {formatRelative(phase.started_at)}
       {phase.completed_at ? ` → ${formatRelative(phase.completed_at)}` : ""}
+      <AcceleratedTag phaseId={phase.id} />
     </p>
   );
 }
