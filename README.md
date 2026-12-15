@@ -1,5 +1,9 @@
 # manteion-ui
 
+<p align="center">
+  <img src="docs/assets/manteion-ui.png" alt="The manteion-ui mascot" width="220">
+</p>
+
 Operator console for faults-lab, a fault-injection testbed for microservices.
 It is a single-page React app that calls `manteion-go`'s `/api/v1` and, for
 the dashboard tiles, queries Prometheus from the browser. An operator uses it
@@ -49,7 +53,7 @@ The UI labels each result `recorded` or `synthetic` from what the mock engine
 actually stored. A phase the mock engine drives lasts a fixed 8 seconds
 whatever duration it was configured with, and is tagged as accelerated.
 
-The demo build is deployed to Cloudflare Pages from the `mock-mode` branch.
+The demo build is deployed to Cloudflare Pages by each release, that is, by each merge into `main`.
 
 ## Running it
 
@@ -123,15 +127,35 @@ holds the two values the mock build needs.
 | `VITE_GRAFANA_EMBED` | unset | `true` embeds Grafana panels in iframes on the experiment page. It needs `allow_embedding = true` on the Grafana side; without that Grafana refuses the frame. |
 | `VITE_OPERATOR` | unset | Default "Created by" value in the new-experiment wizard. |
 
-## Continuous integration
+## Continuous integration and releases
 
-`.github/workflows/ci.yml` runs on [Blacksmith](https://www.blacksmith.sh) runners for every pull
-request and every push to `mock-mode`, `develop` or `main`. `check` runs lint, typecheck and the
-tests; `build` runs `pnpm build` and then `pnpm build:demo` and uploads the demo `dist/`. On a push
-to `mock-mode`, `deploy` publishes that artifact to the Cloudflare Pages project `manteion`, and
-only while the repository variable `DEPLOY_ENABLED` is `true`. The deploy needs the secrets
+The workflows run on [Blacksmith](https://www.blacksmith.sh) runners.
+
+| Workflow | Runs on | What it does |
+|---|---|---|
+| `ci.yml` | every pull request, every push to `develop` | the checks, on arm64 |
+| `ci-x64.yml` | a pull request labelled `ci:x64`, or started by hand | the same checks, on x64 |
+| `release.yml` | every push to `main` | the checks, the demo deploy, a tag and a GitHub release |
+
+The checks live in `checks.yml`: `check` runs lint, typecheck, the tests and the version script's
+own tests; `build` runs `pnpm build` and then `pnpm build:demo`. Actions are pinned by commit, and
+Dependabot proposes updates for them and for the npm packages.
+
+A merge into `main` releases a version and deploys the demo. The label on the merged pull request
+picks the version:
+
+| Label | Bump | Example |
+|---|---|---|
+| none | minor | `v0.3.1` to `v0.4.0` |
+| `release:major` | major | `v0.3.1` to `v1.0.0` |
+| `release:patch` | patch | `v0.3.1` to `v0.3.2` |
+| `release:skip` | nothing is released or deployed | |
+
+The release builds the demo (`pnpm build:demo`) and publishes it to the Cloudflare Pages project
+`manteion`, then creates the git tag and a GitHub release with generated notes. The deploy runs
+only while the repository variable `DEPLOY_ENABLED` is `true`, and needs the secrets
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, as repository secrets or in the GitHub
-environment `demo` the job runs in.
+environment `demo` the job runs in. With the deploy switched off, a release still tags.
 
 ## Stack
 
@@ -223,3 +247,7 @@ fallback for unsupported Rego.
   backend.
 - [`docs/design/figma-changes.md`](./docs/design/figma-changes.md): handoff
   notes for the Figma file.
+
+## Licence
+
+Licensed under the [Apache License 2.0](LICENSE); see also `NOTICE`.
