@@ -2,6 +2,7 @@
   "name": "manteion-ui",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Operator control plane UI for faults-lab (manteion).",
   "type": "module",
   "scripts": {
